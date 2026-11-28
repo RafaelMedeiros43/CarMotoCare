@@ -3,6 +3,7 @@
 use App\Http\Controllers\DeadlineController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\MaintenanceController;
+use App\Http\Controllers\ObdDeviceController;
 use App\Http\Controllers\PartController;
 use App\Http\Controllers\VehicleController;
 use Illuminate\Support\Facades\Route;
@@ -32,7 +33,16 @@ Route::whereUuid(['vehicleId', 'maintenanceId', 'partId'])->group(function () {
 
     Route::get('/vehicles/{vehicleId}/parts', [PartController::class, 'index']);
     Route::patch('/vehicles/{vehicleId}/parts/{partId}', [PartController::class, 'update']);
+
+    Route::put('/vehicles/{vehicleId}/obd-device', [ObdDeviceController::class, 'pair']);
+    Route::get('/vehicles/{vehicleId}/obd-device', [ObdDeviceController::class, 'show']);
+    Route::delete('/vehicles/{vehicleId}/obd-device', [ObdDeviceController::class, 'destroy']);
 });
+
+// Vehicle and owner of a device (for the OBD microservice; no X-User-Id). The same format as the pairing
+// (PairObdDeviceRequest), so any other text is a 404 without a query.
+Route::get('/obd-devices/{deviceId}', [ObdDeviceController::class, 'lookup'])
+    ->where('deviceId', '[A-Za-z0-9_-]{1,50}');
 
 // Pending deadlines of every vehicle (for the alerts microservice; no X-User-Id).
 Route::get('/deadlines', [DeadlineController::class, 'pending']);

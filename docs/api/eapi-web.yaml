@@ -1623,14 +1623,21 @@ components:
       properties:
         deviceId:
           type: string
+          maxLength: 50
+          pattern: '^[A-Za-z0-9_-]+$'
           example: OBD-7F3A-0001
-          description: Referência do dispositivo (etiqueta).
+          description: Referência do dispositivo (etiqueta). Só letras sem acentos, dígitos, '-' e '_'.
         name:
           type: string
+          maxLength: 60
           example: OBD do Golf
           description: Nome na aplicação (opcional; PRESSUPOSTO, vem do ecrã 15).
+          nullable: true
       required:
       - deviceId
+      description: Substitui o emparelhamento do veículo, por isso sem name (ou com null) o nome fica vazio. Repetir
+        o deviceId já emparelhado neste veículo mantém pairedAt e lastReadingAt; trocar de dispositivo reinicia
+        ambos.
     ObdDevice:
       type: object
       properties:
