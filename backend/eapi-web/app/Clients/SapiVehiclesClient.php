@@ -199,6 +199,19 @@ class SapiVehiclesClient
         $this->send($userId, fn (PendingRequest $http) => $http->delete($this->obdDevicePath($vehicleId)));
     }
 
+    /**
+     * GET /vehicles/{vehicleId}/readings/latest: the paired device and its most recent reading (200 with nulls
+     * when there are none)
+     *
+     * @return array<string, mixed>
+     */
+    public function getLatestReading(string $userId, string $vehicleId): array
+    {
+        $path = $this->vehiclePath($vehicleId).'/readings/latest';
+
+        return $this->send($userId, fn (PendingRequest $http) => $http->get($path))->json() ?? [];
+    }
+
     private function obdDevicePath(string $vehicleId): string
     {
         return $this->vehiclePath($vehicleId).'/obd-device';
