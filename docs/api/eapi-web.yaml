@@ -372,8 +372,9 @@ paths:
       - OBD
       summary: Último estado do veículo (leitura mais recente do OBD)
       operationId: getObdState
-      description: Lê `GET /vehicles/{vehicleId}/readings/latest` da SAPI Veículos. Sem leituras devolve 200 com
-        tudo nulo.
+      description: Lê `GET /vehicles/{vehicleId}/readings/latest` da SAPI Veículos. deviceId é o dispositivo
+        emparelhado agora e readAt, km, oilTemp e gps vêm da leitura mais recente dele. Sem dispositivo, ou sem
+        leituras dele, esses campos vêm nulos (200).
       parameters:
       - $ref: '#/components/parameters/VehicleId'
       responses:
@@ -1611,13 +1612,18 @@ components:
       properties:
         latitude:
           type: number
+          minimum: -90
+          maximum: 90
           example: 37.7417
         longitude:
           type: number
+          minimum: -180
+          maximum: 180
           example: -25.671
       required:
       - latitude
       - longitude
+      description: Sempre as duas coordenadas (nunca só uma).
     ObdDevicePair:
       type: object
       properties:
@@ -1658,6 +1664,7 @@ components:
           format: date-time
           example: '2026-11-06T10:48:00Z'
           nullable: true
+          description: Hora (readAt) da leitura mais recente deste dispositivo neste veículo. Nulo até à primeira.
       required:
       - deviceId
       - vehicleId
@@ -1671,6 +1678,7 @@ components:
         deviceId:
           type: string
           nullable: true
+          description: Dispositivo emparelhado agora (nulo se não houver).
         readAt:
           type: string
           format: date-time
@@ -1693,12 +1701,14 @@ components:
           - $ref: '#/components/schemas/Gps'
       required:
       - vehicleId
+      - deviceId
       - readAt
       - km
       - oilTemp
       - gps
-      description: Última leitura do OBD. km, oilTemp e gps são anuláveis; um parâmetro conta como suportado se
-        vier preenchido. Sem leituras, vem tudo nulo (a km do veículo é o valor inicial).
+      description: Estado do OBD do veículo, o dispositivo emparelhado e a leitura mais recente dele. km, oilTemp e
+        gps são anuláveis; um parâmetro conta como suportado se vier preenchido. Sem leituras desse dispositivo,
+        readAt, km, oilTemp e gps vêm nulos (a km do veículo é o valor inicial); sem dispositivo, também deviceId.
     UserCreate:
       type: object
       properties:

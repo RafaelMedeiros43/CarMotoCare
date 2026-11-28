@@ -132,7 +132,7 @@ function Form({ vehicles, devices, selected: contextSelected, selectVehicle }) {
             <Field name="deviceId" label="Referência do dispositivo" error={errors.deviceId}>
               {(d) => (
                 <input id="deviceId" name="deviceId" value={deviceId} onChange={(e) => { setDeviceId(e.target.value); setErrors({}) }}
-                  placeholder="OBD-7F3A-0002" autoComplete="off" spellCheck={false} maxLength={64} disabled={saving}
+                  placeholder="OBD-7F3A-0002" autoComplete="off" spellCheck={false} maxLength={50} disabled={saving}
                   aria-invalid={errors.deviceId ? 'true' : undefined} aria-describedby={d} />
               )}
             </Field>

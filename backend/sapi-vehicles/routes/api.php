@@ -4,6 +4,7 @@ use App\Http\Controllers\DeadlineController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\ObdDeviceController;
+use App\Http\Controllers\ObdReadingController;
 use App\Http\Controllers\PartController;
 use App\Http\Controllers\VehicleController;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +38,10 @@ Route::whereUuid(['vehicleId', 'maintenanceId', 'partId'])->group(function () {
     Route::put('/vehicles/{vehicleId}/obd-device', [ObdDeviceController::class, 'pair']);
     Route::get('/vehicles/{vehicleId}/obd-device', [ObdDeviceController::class, 'show']);
     Route::delete('/vehicles/{vehicleId}/obd-device', [ObdDeviceController::class, 'destroy']);
+
+    // Readings are saved by the OBD microservice; the latest one is also read by the eapi-web (obd-state).
+    Route::post('/vehicles/{vehicleId}/readings', [ObdReadingController::class, 'store']);
+    Route::get('/vehicles/{vehicleId}/readings/latest', [ObdReadingController::class, 'latest']);
 });
 
 // Vehicle and owner of a device (for the OBD microservice; no X-User-Id). The same format as the pairing

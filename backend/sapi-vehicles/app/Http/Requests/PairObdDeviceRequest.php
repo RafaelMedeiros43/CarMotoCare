@@ -8,11 +8,16 @@ namespace App\Http\Requests;
  */
 class PairObdDeviceRequest extends UserScopedRequest
 {
+    /**
+     * Format of a device reference, also used by the readings (CreateReadingRequest).
+     * \z and not $: in PHP, $ also matches before a final "\n", so "OBD-1\n" would pass.
+     */
+    public const DEVICE_ID = ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9_-]+\z/'];
+
     public function rules(): array
     {
         return [
-            // \z and not $: in PHP, $ also matches before a final "\n", so "OBD-1\n" would pass.
-            'deviceId' => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9_-]+\z/'],
+            'deviceId' => self::DEVICE_ID,
             'name' => ['nullable', 'string', 'max:60'],
         ];
     }

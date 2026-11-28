@@ -12,7 +12,9 @@ export const listMaintenances = (vehicleId) => request(`/vehicles/${vehicleId}/m
 // GET /vehicles/{id}/expenses => despesas (MANUTENCAO, INSPECAO, IUC, SEGURO)
 export const listExpenses = (vehicleId) => request(`/vehicles/${vehicleId}/expenses`)
 
-// GET /vehicles/{id}/obd-state => última leitura do OBD (km, oilTemp, gps podem vir nulos)
+// GET /vehicles/{id}/obd-state => ObdState { vehicleId, deviceId, readAt, km, oilTemp, gps }: o dispositivo
+// emparelhado e a leitura mais recente dele. Sem leituras, readAt, km, oilTemp e gps vêm nulos; sem dispositivo,
+// também deviceId. km, oilTemp e gps podem vir nulos mesmo com leitura (o dispositivo pode não os suportar)
 export const getObdState = (vehicleId) => request(`/vehicles/${vehicleId}/obd-state`)
 
 // DELETE /vehicles/{id} => 204 (sem corpo). Apaga também manutenções, inspeções, prazos e alertas (cascata)
