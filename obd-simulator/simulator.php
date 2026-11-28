@@ -74,10 +74,11 @@ final class Config
         if ($deviceId === null) {
             throw new ConfigException('DEVICE_ID is required (e.g. DEVICE_ID=OBD-7F3A-0001).');
         }
-        // The deviceId is part of the topic: it must not contain MQTT separators or wildcards.
-        if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/', $deviceId) !== 1) {
+        // The deviceId is part of the topic (no MQTT separators or wildcards) and must be one the SAPI accepts
+        // when pairing: same rule as PairObdDeviceRequest::DEVICE_ID.
+        if (preg_match('/^[A-Za-z0-9_-]{1,50}\z/', $deviceId) !== 1) {
             throw new ConfigException(
-                'Invalid DEVICE_ID: use 1 to 64 characters [A-Za-z0-9_.-], starting with a letter or digit.'
+                'Invalid DEVICE_ID: use 1 to 50 characters [A-Za-z0-9_-] (the same rule as the SAPI).'
             );
         }
 
@@ -154,11 +155,30 @@ final class Config
 }
 
 /**
- * State of the "car" (km, oil temperature, GPS) and generation of valid readings (section 3 of the contract).
+ * State of the "car" (speed, heading, km, oil temperature, GPS) and generation of valid readings (sections 3 and 7
+ * of the contract).
+ *
+ * The car drives like a real one: the speed changes at most MAX_SPEED_CHANGE_KMH per reading towards a target speed;
+ * when it reaches the target it picks another one, sometimes 0 (it brakes and stays stopped for a few readings).
+ * The GPS moves the real distance in the direction of the car, which turns a little on each reading. SPEED_FACTOR
+ * only multiplies the km, so the car does not leave the island during the demo.
  */
 final class TelemetryGenerator
 {
+    public const MAX_SPEED_KMH = 120;
+    public const MAX_SPEED_CHANGE_KMH = 10;        // per reading
+    public const MIN_TARGET_SPEED_KMH = 20;        // when it is not a stop
+    public const STOP_CHANCE = 0.2;                // chance that the next target, while moving, is a stop
+    public const MIN_STOPPED_READINGS = 2;
+    public const MAX_STOPPED_READINGS = 6;
+    public const MAX_TURN_DEGREES = 15.0;          // per reading, only while moving
+    private const KM_PER_DEGREE_OF_LATITUDE = 111.32;
+
     private float $km;
+    private int $speedKmh = 0;                     // parked
+    private int $targetSpeedKmh = 0;
+    private int $stoppedReadingsLeft = 0;          // readings to stay stopped after reaching speed 0
+    private float $headingDegrees;                 // 0 = north, 90 = east
     private float $oilTemp = 20.0;                 // cold engine
     private float $latitude = 37.7417;             // Ponta Delgada
     private float $longitude = -25.6710;
@@ -166,6 +186,15 @@ final class TelemetryGenerator
     public function __construct(private readonly Config $config)
     {
         $this->km = (float) $config->startKm;
+        $this->headingDegrees = self::randomFloat(0.0, 360.0);
+    }
+
+    /**
+     * Speed in the last reading (km/h). Not part of the payload: only for the log.
+     */
+    public function speedKmh(): int
+    {
+        return $this->speedKmh;
     }
 
     /**
@@ -175,13 +204,13 @@ final class TelemetryGenerator
      */
     public function next(int $now): array
     {
-        $speedKmh = self::randomFloat(0.0, 120.0);
-        $this->km += $speedKmh * $this->config->intervalS / 3600.0 * $this->config->speedFactor;
+        $this->updateSpeed();
+
+        $distanceKm = $this->speedKmh * $this->config->intervalS / 3600.0;
+        $this->km += $distanceKm * $this->config->speedFactor;
+        $this->move($distanceKm);
 
         $this->oilTemp = min($this->oilTemp + self::randomFloat(0.5, 2.0), self::randomFloat(88.0, 95.0));
-
-        $this->latitude = max(-90.0, min(90.0, $this->latitude + self::randomFloat(-0.0005, 0.0005)));
-        $this->longitude = max(-180.0, min(180.0, $this->longitude + self::randomFloat(-0.0005, 0.0005)));
 
         return [
             'deviceId' => $this->config->deviceId,
@@ -198,6 +227,58 @@ final class TelemetryGenerator
     public static function isoUtc(int $timestamp): string
     {
         return gmdate('Y-m-d\TH:i:s\Z', $timestamp);
+    }
+
+    /**
+     * Accelerates or brakes towards the target speed; at a stop, waits a few readings before leaving.
+     */
+    private function updateSpeed(): void
+    {
+        if ($this->stoppedReadingsLeft > 0) {
+            $this->stoppedReadingsLeft--;
+
+            return;
+        }
+
+        if ($this->speedKmh === $this->targetSpeedKmh) {
+            $this->targetSpeedKmh = $this->speedKmh > 0 && self::randomFloat(0.0, 1.0) < self::STOP_CHANCE
+                ? 0
+                : mt_rand(self::MIN_TARGET_SPEED_KMH, self::MAX_SPEED_KMH);
+        }
+
+        $change = max(
+            -self::MAX_SPEED_CHANGE_KMH,
+            min(self::MAX_SPEED_CHANGE_KMH, $this->targetSpeedKmh - $this->speedKmh),
+        );
+        $this->speedKmh += $change;
+
+        // Just stopped: this reading counts as the first one stopped.
+        if ($this->speedKmh === 0) {
+            $this->stoppedReadingsLeft = mt_rand(self::MIN_STOPPED_READINGS, self::MAX_STOPPED_READINGS) - 1;
+        }
+    }
+
+    /**
+     * Moves the GPS $distanceKm in the direction of the car (stopped, it does not move).
+     */
+    private function move(float $distanceKm): void
+    {
+        if ($distanceKm <= 0.0) {
+            return;
+        }
+
+        $this->headingDegrees = fmod(
+            $this->headingDegrees + self::randomFloat(-self::MAX_TURN_DEGREES, self::MAX_TURN_DEGREES) + 360.0,
+            360.0,
+        );
+        $heading = deg2rad($this->headingDegrees);
+
+        $this->latitude += $distanceKm * cos($heading) / self::KM_PER_DEGREE_OF_LATITUDE;
+        $this->longitude += $distanceKm * sin($heading)
+            / (self::KM_PER_DEGREE_OF_LATITUDE * cos(deg2rad($this->latitude)));
+
+        $this->latitude = max(-90.0, min(90.0, $this->latitude));
+        $this->longitude = max(-180.0, min(180.0, $this->longitude));
     }
 
     private static function randomFloat(float $min, float $max): float
@@ -354,7 +435,7 @@ final class Simulator
 
             try {
                 $client->publish($topic, $payload, MqttClient::QOS_AT_LEAST_ONCE, false);
-                $this->log(sprintf('[%s] %s', $topic, $payload));
+                $this->log(sprintf('[%s] %s (%d km/h)', $topic, $payload, $generator->speedKmh()));
             } catch (MqttClientException $e) {
                 $this->log('Failed to publish: ' . $e->getMessage(), true);
                 if (!$this->reconnect($client, $settings)) {

@@ -104,55 +104,49 @@ Laravel scheduler, uma vez por dia (ex.: 08:00):
   Cada 201 publica app/alert/created; cada 409 é ignorado.
   (Os 30 dias de antecedência são um valor proposto: confirmar.)
 
-== 7. Simulador OBD (Python) ==
-Biblioteca: paho-mqtt (pip install paho-mqtt). Configuração por variáveis de ambiente, um processo por dispositivo.
+== 7. Simulador OBD (PHP) ==
+Código em obd-simulator/simulator.php (PHP com a biblioteca php-mqtt/client). Faz de dispositivo OBD: publica
+uma leitura da secção 3 a cada INTERVAL_S segundos, com QoS 1 e retain = false. Um processo por dispositivo,
+configurado por variáveis de ambiente. No Docker, cada variável lê-se do .env da raiz com o nome da 2.ª coluna.
 
-  DEVICE_ID      etiqueta do dispositivo (tem de estar emparelhado na app)
-  MQTT_HOST      endereço do broker            MQTT_PORT      8883 (TLS) ou 1883 (local)
-  MQTT_PASSWORD  palavra-passe do dispositivo  START_KM       km inicial (igual à do veículo na app)
-  INTERVAL_S     segundos entre leituras (5)   SPEED_FACTOR   multiplica a distância (1 = real; 200 para a demo
-                                                              chegar aos 1000 km do alerta em poucos minutos)
+| Variável      | No .env da raiz   | Por defeito           | Descrição                                            |
+|---------------|-------------------|-----------------------|------------------------------------------------------|
+| DEVICE_ID     | OBD_DEVICE_ID     | OBD-7F3A-0001         | etiqueta emparelhada na app (1 a 50 letras, dígitos, |
+|               |                   |                       | - ou _, as mesmas regras da SAPI)                    |
+| MQTT_HOST     | (fixo no compose) | rabbitmq              | endereço do broker                                   |
+| MQTT_PORT     | (fixo no compose) | 1883                  | 1883 sem TLS; com 8883 o TLS liga-se sozinho         |
+| MQTT_USERNAME | OBD_MQTT_USERNAME | RABBITMQ_DEFAULT_USER | utilizador MQTT; sem ele, o simulador usa o deviceId |
+|               |                   |                       | (o previsto na secção 1)                             |
+| MQTT_PASSWORD | OBD_MQTT_PASSWORD | RABBITMQ_DEFAULT_PASS | palavra-passe MQTT                                   |
+| START_KM      | OBD_START_KM      | 68420                 | km inicial: igual à km do veículo na app             |
+| INTERVAL_S    | OBD_INTERVAL_S    | 5                     | segundos entre leituras                              |
+| SPEED_FACTOR  | OBD_SPEED_FACTOR  | 1                     | multiplica os km (1 = real; 200 para a demo chegar   |
+|               |                   |                       | aos 1000 km do alerta em poucos minutos)             |
+| MODE          | OBD_MODE          | normal                | normal, invalid-km ou bad-payload (ver abaixo)       |
 
-simulator.py
-------------------------------------------------------------------------------------------
-import json, os, random, ssl, time
-from datetime import datetime, timezone
-import paho.mqtt.client as mqtt
+Até o broker ter um utilizador por dispositivo, o compose liga o simulador com o utilizador admin do RabbitMQ.
 
-DEVICE_ID = os.environ["DEVICE_ID"]
-HOST = os.getenv("MQTT_HOST", "localhost")
-PORT = int(os.getenv("MQTT_PORT", "1883"))
-INTERVAL = float(os.getenv("INTERVAL_S", "5"))
-FACTOR = float(os.getenv("SPEED_FACTOR", "1"))
+Arrancar (na raiz do projeto; não arranca com o "docker compose up" normal, por causa do perfil "simulator"):
+  docker compose --profile simulator up obd-simulator
+  OBD_DEVICE_ID=OBD-SIM-0001 OBD_START_KM=9100 docker compose --profile simulator up obd-simulator
+Ctrl+C (ou "docker compose stop obd-simulator") desliga do broker de forma limpa.
 
-km = float(os.getenv("START_KM", "0"))
-oil = 20.0                               # motor frio
-lat, lon = 37.7417, -25.6710             # Ponta Delgada
-topic = f"obd/telemetry/{DEVICE_ID}"
+Leituras geradas em MODE=normal (como num carro a andar):
+  - velocidade entre 0 e 120 km/h, que muda no máximo 10 km/h por leitura; de vez em quando o carro trava e
+    fica parado algumas leituras (semáforo, trânsito);
+  - km: distância percorrida × SPEED_FACTOR, enviada como inteiro; nunca desce;
+  - gps: começa em Ponta Delgada (37.741700, -25.671000) e avança na direção do carro, à velocidade real
+    (sem o SPEED_FACTOR, para o carro não sair da ilha na demo); a direção vai mudando aos poucos e, parado,
+    o gps não se mexe;
+  - oilTemp: começa a 20 °C (motor frio) e sobe até ficar entre 88 e 95 °C;
+  - readAt: hora UTC do envio, com "Z".
 
-client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=DEVICE_ID)
-client.username_pw_set(DEVICE_ID, os.getenv("MQTT_PASSWORD", ""))
-if PORT == 8883:
-    client.tls_set(cert_reqs=ssl.CERT_REQUIRED)
-client.connect(HOST, PORT)
-client.loop_start()
+Modos de erro (todas as mensagens são inválidas de propósito, para testar as validações do Microserviço OBD):
+  - invalid-km:  alterna entre km negativo (V3), km com casas decimais (V3) e um salto de +1 000 000 km (V5);
+  - bad-payload: alterna entre JSON cortado (V1), deviceId diferente do tópico (V1), readAt 1 h no futuro (V2),
+                 readAt com 2 dias (V2), e oilTemp e latitude fora dos limites (V3).
 
-while True:
-    speed = random.uniform(0, 120)                       # km/h
-    km += speed * INTERVAL / 3600 * FACTOR
-    oil = min(oil + random.uniform(0.5, 2), random.uniform(88, 95))
-    lat += random.uniform(-0.0005, 0.0005)
-    lon += random.uniform(-0.0005, 0.0005)
-    reading = {
-        "deviceId": DEVICE_ID,
-        "readAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "km": int(km),
-        "oilTemp": round(oil, 1),
-        "gps": {"latitude": round(lat, 6), "longitude": round(lon, 6)},
-    }
-    client.publish(topic, json.dumps(reading), qos=1)
-    print(reading)
-    time.sleep(INTERVAL)
-------------------------------------------------------------------------------------------
-Nota: com SPEED_FACTOR alto a validação V5 (250 km/h) rejeita as leituras. Para a demo, o limite da V5 deve
-vir de uma variável de ambiente do Microserviço OBD (ex.: MAX_SPEED_KMH), ou desliga-se em desenvolvimento.
+Nota (V5): o limite vem de MAX_SPEED_KMH em backend/ms-obd/.env (250 por defeito). Com SPEED_FACTOR alto, usar
+MAX_SPEED_KMH = 200 × SPEED_FACTOR (ex.: SPEED_FACTOR 200 → MAX_SPEED_KMH 40000). Os 120 km/h do simulador
+chegavam, mas os km vão arredondados e o readAt só tem segundos, por isso duas leituras podem ficar a 4 s uma
+da outra. Depois de mudar o valor, reiniciar o ms-obd-consumer.

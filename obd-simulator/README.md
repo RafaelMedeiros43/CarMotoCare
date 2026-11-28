@@ -1,80 +1,124 @@
-# OBD Simulator (PHP 8.3 + php-mqtt/client)
+# Simulador OBD (PHP + php-mqtt/client)
 
-Simulador de um dispositivo OBD do CarMotoCare. Publica telemetria por MQTT no RabbitMQ.
-Implementado **exclusivamente em PHP 8.3** com a biblioteca [`php-mqtt/client`](https://github.com/php-mqtt/client).
+Faz de dispositivo OBD de um carro do CarMotoCare: publica uma leitura (km, temperatura do óleo e GPS) a cada
+~5 segundos no tópico `obd/telemetry/{deviceId}` do RabbitMQ. Representa o dispositivo no carro, por isso fica
+fora do `backend/`: só fala com o broker. Quem trata as leituras é o Microserviço OBD (`backend/ms-obd`).
+
+**Contrato:** [`docs/mqtt/mqtt-contract.md`](../docs/mqtt/mqtt-contract.md), secção 3 (payload e validações) e
+secção 7 (simulador).
 
 ## Tópico e payload
 
-- Tópico: `obd/telemetry/{DEVICE_ID}`
-- QoS 1, `retain = false`
-- Payload (a cada `INTERVAL_S` segundos):
+- Tópico `obd/telemetry/{DEVICE_ID}`, QoS 1, `retain = false`.
+- Payload:
 
 ```json
 {
   "deviceId": "OBD-7F3A-0001",
-  "readAt": "2026-11-23T12:00:00Z",
+  "readAt": "2026-11-28T12:00:00Z",
   "km": 68421,
   "oilTemp": 89.5,
-  "gps": { "latitude": 37.741700, "longitude": -25.671000 }
+  "gps": { "latitude": 37.7417, "longitude": -25.671 }
 }
 ```
 
-## Simulação
+## Como as leituras são geradas (`MODE=normal`)
 
-- `km`: acumulado em `float` (`velocidade * INTERVAL_S / 3600 * SPEED_FACTOR`) e enviado como inteiro. Nunca recua em modo `normal`.
-- `oilTemp`: sobe gradualmente de 20.0 °C e estabiliza entre 88.0 e 95.0 °C (1 casa decimal).
-- `gps`: começa em Ponta Delgada (37.741700, -25.671000) e avança suavemente (6 casas decimais).
-- `readAt`: ISO 8601 em UTC.
+- **Velocidade:** entre 0 e 120 km/h e muda no máximo 10 km/h por leitura. O carro escolhe uma velocidade-alvo e
+  acelera ou trava até lá; de vez em quando o alvo é 0 e o carro fica parado 2 a 6 leituras. Dá uma média de
+  ~48 km/h, com uma paragem a cada ~2,5 minutos. A velocidade não vai no payload, só no log.
+- **km:** distância percorrida × `SPEED_FACTOR`, enviada como inteiro. Nunca desce.
+- **GPS:** começa em Ponta Delgada e avança na direção do carro, que vira até 15° por leitura. Anda à velocidade
+  real, sem o `SPEED_FACTOR`, para o carro não sair da ilha na demo. Parado, não se mexe.
+- **oilTemp:** começa a 20 °C (motor frio) e sobe até ficar entre 88 e 95 °C.
+- **readAt:** hora UTC do envio, com `Z`.
 
 ## Variáveis de ambiente
 
-| Variável        | Default                | Descrição |
-|-----------------|------------------------|-----------|
-| `DEVICE_ID`     | — (obrigatória)        | Identificador do dispositivo, ex.: `OBD-7F3A-0001` |
-| `MQTT_HOST`     | `rabbitmq`             | Host do broker |
-| `MQTT_PORT`     | `1883`                 | Porta do broker |
-| `MQTT_USERNAME` | igual a `DEVICE_ID`    | Utilizador MQTT |
-| `MQTT_PASSWORD` | vazio                  | Palavra-passe MQTT |
-| `MQTT_USE_TLS`  | `false` (`true` se porta 8883) | Ativa TLS |
-| `START_KM`      | `68420`                | Quilometragem inicial |
-| `INTERVAL_S`    | `5`                    | Segundos entre publicações |
-| `SPEED_FACTOR`  | `1`                    | Multiplicador de tempo simulado (acelera km e aquecimento do óleo) |
-| `MODE`          | `normal`               | `normal`, `invalid-km` ou `bad-payload` |
+No Docker, cada variável vem do `.env` da raiz com o nome da 2.ª coluna (ou da linha de comando). Os valores por
+defeito são os do `docker-compose.yml`; fora do Docker, `DEVICE_ID` é obrigatório e `MQTT_USERNAME` passa a ser
+o `DEVICE_ID`.
 
-## Modos de teste
+| Variável           | No `.env` da raiz   | Por defeito             | Descrição |
+|--------------------|---------------------|-------------------------|-----------|
+| `DEVICE_ID`        | `OBD_DEVICE_ID`     | `OBD-7F3A-0001`         | Dispositivo emparelhado na app: 1 a 50 letras, dígitos, `-` ou `_` (as regras da SAPI) |
+| `MQTT_HOST`        | (fixo no compose)   | `rabbitmq`              | Endereço do broker |
+| `MQTT_PORT`        | (fixo no compose)   | `1883`                  | Porta do broker; com `8883` o TLS liga-se sozinho |
+| `MQTT_USERNAME`    | `OBD_MQTT_USERNAME` | `RABBITMQ_DEFAULT_USER` | Utilizador MQTT; sem ele, o simulador usa o `DEVICE_ID` |
+| `MQTT_PASSWORD`    | `OBD_MQTT_PASSWORD` | `RABBITMQ_DEFAULT_PASS` | Palavra-passe MQTT |
+| `START_KM`         | `OBD_START_KM`      | `68420`                 | km inicial: igual à km do veículo na app |
+| `INTERVAL_S`       | `OBD_INTERVAL_S`    | `5`                     | Segundos entre leituras |
+| `SPEED_FACTOR`     | `OBD_SPEED_FACTOR`  | `1`                     | Multiplica os km (`200` para a demo chegar aos 1000 km do alerta em ~6 minutos) |
+| `MODE`             | `OBD_MODE`          | `normal`                | `normal`, `invalid-km` ou `bad-payload` |
+| `MQTT_USE_TLS`     | —                   | `true` só na porta 8883 | Liga ou desliga o TLS (fora do Docker) |
+| `MQTT_TLS_CA_FILE` | —                   | —                       | Certificado da CA, para o TLS (fora do Docker) |
 
-- `normal`: apenas leituras válidas.
-- `invalid-km`: a cada 3 mensagens envia um `km` inferior ao atual (testa a regra R3 / HTTP 409).
-- `bad-payload`: a cada 3 mensagens envia, alternadamente, `oilTemp: 999` (fora de intervalo) ou um `deviceId` trocado (testa as regras V1/V3).
-
-Os logs marcam as leituras inválidas com `LEITURA INVÁLIDA`.
-
-## Executar localmente (PHP)
-
-Requer PHP 8.3 e Composer. A partir da pasta `obd-simulator/`:
-
-```bash
-composer install
-DEVICE_ID=OBD-7F3A-0001 MQTT_HOST=localhost MQTT_USERNAME=guest MQTT_PASSWORD=guest php simulator.php
-```
-
-Para a paragem limpa com `SIGINT`/`SIGTERM` é necessária a extensão `pcntl` (existe na CLI de PHP em Linux/macOS e nas imagens Docker habituais com Laravel).
+Até o broker ter um utilizador por dispositivo, o compose liga o simulador com o utilizador `admin` do RabbitMQ.
 
 ## Executar em Docker
 
-O serviço `obd-simulator` usa `profiles: ["simulator"]`, por isso não arranca com um `docker compose up` normal.
-Na raiz do projeto (onde está o `docker-compose.yml`):
+O serviço `obd-simulator` está no perfil `simulator`, por isso não arranca com o `docker compose up` normal.
+Na raiz do projeto, com o resto do ambiente já a correr:
 
 ```bash
 docker compose --profile simulator up obd-simulator
-docker compose --profile simulator logs -f obd-simulator
 ```
 
-Para testar os modos de erro: `MODE=invalid-km docker compose --profile simulator up obd-simulator`.
+Com um dispositivo e uma km à escolha (o dispositivo tem de estar emparelhado com um veículo na app):
+
+```bash
+OBD_DEVICE_ID=OBD-SIM-0001 OBD_START_KM=9100 docker compose --profile simulator up obd-simulator
+```
+
+Para testar as validações do ms-obd, `OBD_MODE=invalid-km` ou `OBD_MODE=bad-payload` antes do comando.
+Ctrl+C (ou `docker compose stop obd-simulator`) desliga do broker de forma limpa. No primeiro arranque, o
+contentor corre o `composer install` (dependências no volume `obd_simulator_vendor`).
+
+## Ver as leituras no broker
+
+Se ninguém subscrever o tópico, o broker deita as mensagens fora. Para as ver, na consola do RabbitMQ
+(<http://localhost:15672>): criar uma fila `obd-test`, ligá-la à exchange `amq.topic` com a routing key
+`obd.telemetry.#` e usar "Get messages". A pasta "4. Simulador OBD → RabbitMQ (API de gestão)" da coleção do Postman
+(`docs/api/CarMotoCare_postman_collection.json`) faz o mesmo. No fim, apagar a fila.
+
+## Modos de erro
+
+Em `invalid-km` e `bad-payload` todas as mensagens são inválidas de propósito; o ms-obd deve descartá-las e
+registá-las no log.
+
+- `invalid-km`: alterna entre km negativo (V3), km com casas decimais (V3) e um salto de +1 000 000 km (V5).
+- `bad-payload`: alterna entre JSON cortado (V1), `deviceId` diferente do tópico (V1), `readAt` 1 h no futuro
+  (V2), `readAt` com 2 dias (V2), e `oilTemp` e latitude fora dos limites (V3).
+
+## Validação V5 do ms-obd na demo
+
+O ms-obd recusa saltos de km acima de `MAX_SPEED_KMH` (em `backend/ms-obd/.env`, 250 por defeito). Com um
+`SPEED_FACTOR` alto, usar `MAX_SPEED_KMH` = 200 × `SPEED_FACTOR` (com fator 200, `40000`) e reiniciar o
+consumidor (`docker compose restart ms-obd-consumer`).
+
+Problema conhecido do ms-obd: como os km são inteiros, cada vez que a km sobe 1 o salto é de +1 km em 5 s
+(720 km/h), por isso mesmo com `SPEED_FACTOR=1` algumas leituras são descartadas. Até ser corrigido,
+`MAX_SPEED_KMH=1000` evita-o em desenvolvimento.
 
 ## Comportamento
 
-- Se o broker não estiver acessível, tenta religar a cada 5 segundos sem terminar o processo.
-- Se a ligação cair durante a execução, volta a ligar automaticamente.
-- `SIGINT`/`SIGTERM` terminam o ciclo e desligam a ligação MQTT de forma limpa.
-- Configuração inválida termina com código de saída `64`.
+- Se o broker não estiver acessível, volta a tentar com esperas cada vez maiores (2, 4, 8, 16 e depois 30 s),
+  sem terminar.
+- Se a ligação cair durante a execução, volta a ligar sozinho.
+- Utilizador ou palavra-passe errados: termina com o código 1 (não vale a pena tentar outra vez). O Docker
+  repete até 5 vezes (`restart: on-failure:5`).
+- Configuração inválida: termina com o código 78 e diz qual é a variável errada.
+- `SIGINT`/`SIGTERM` (Ctrl+C, `docker compose stop`): termina o ciclo e desliga do broker de forma limpa.
+
+## Executar sem Docker
+
+Precisa de PHP 8.3 ou mais recente, Composer e a extensão `pcntl` (para parar de forma limpa). Na pasta
+`obd-simulator/`, com o broker do Docker a correr (a porta 1883 está aberta em `localhost`):
+
+```bash
+composer install
+```
+
+```bash
+DEVICE_ID=OBD-SIM-0001 MQTT_HOST=localhost MQTT_USERNAME=admin MQTT_PASSWORD=<RABBITMQ_DEFAULT_PASS> php simulator.php
+```
