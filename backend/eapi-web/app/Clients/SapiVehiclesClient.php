@@ -172,6 +172,38 @@ class SapiVehiclesClient
         return $this->send($userId, fn (PendingRequest $http) => $http->patch($path, $data))->json() ?? [];
     }
 
+    /**
+     * PUT /vehicles/{vehicleId}/obd-device (409 if the device is paired with another vehicle)
+     *
+     * @param  array{deviceId: string, name?: ?string}  $data
+     * @return array<string, mixed>
+     */
+    public function pairObdDevice(string $userId, string $vehicleId, array $data): array
+    {
+        return $this->send($userId, fn (PendingRequest $http) => $http->put($this->obdDevicePath($vehicleId), $data))->json() ?? [];
+    }
+
+    /**
+     * GET /vehicles/{vehicleId}/obd-device (404 if the vehicle has no device)
+     *
+     * @return array<string, mixed>
+     */
+    public function getObdDevice(string $userId, string $vehicleId): array
+    {
+        return $this->send($userId, fn (PendingRequest $http) => $http->get($this->obdDevicePath($vehicleId)))->json() ?? [];
+    }
+
+    /** DELETE /vehicles/{vehicleId}/obd-device (204) */
+    public function unpairObdDevice(string $userId, string $vehicleId): void
+    {
+        $this->send($userId, fn (PendingRequest $http) => $http->delete($this->obdDevicePath($vehicleId)));
+    }
+
+    private function obdDevicePath(string $vehicleId): string
+    {
+        return $this->vehiclePath($vehicleId).'/obd-device';
+    }
+
     private function maintenancePath(string $vehicleId, string $maintenanceId): string
     {
         return $this->vehiclePath($vehicleId).'/maintenances/'.rawurlencode($maintenanceId);

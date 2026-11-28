@@ -4,6 +4,7 @@ use App\Http\Controllers\DeadlineController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\MeController;
+use App\Http\Controllers\ObdDeviceController;
 use App\Http\Controllers\PartController;
 use App\Http\Controllers\TokenController;
 use App\Http\Controllers\UserController;
@@ -42,5 +43,9 @@ Route::middleware('auth.jwt')->group(function () {
 
         Route::get('/vehicles/{vehicleId}/parts', [PartController::class, 'index']);
         Route::patch('/vehicles/{vehicleId}/parts/{partId}', [PartController::class, 'update']);
+
+        Route::put('/vehicles/{vehicleId}/obd-device', [ObdDeviceController::class, 'pair']);
+        Route::get('/vehicles/{vehicleId}/obd-device', [ObdDeviceController::class, 'show']);
+        Route::delete('/vehicles/{vehicleId}/obd-device', [ObdDeviceController::class, 'destroy']);
     });
 });
