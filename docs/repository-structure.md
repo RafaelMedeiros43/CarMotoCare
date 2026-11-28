@@ -19,7 +19,7 @@ carmotocare/
 │   ├── ms-obd/            (Laravel: só /health + subscritor MQTT)
 │   └── ms-alerts/         (Laravel: subscritor MQTT + tarefa diária)
 ├── frontend/        (React + Vite, JavaScript, PWA)
-└── obd-simulator/   (Python: simulator.py, requirements.txt, Dockerfile)
+└── obd-simulator/   (PHP: simulator.php, composer.json; usa a imagem de backend/Dockerfile)
 
 == Correspondência relatório ↔ código ==
 EAPI Web                           -> backend/eapi-web

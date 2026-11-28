@@ -10,7 +10,8 @@ Arquitetura API-led com eventos: React → Nginx → EAPI Web → System APIs, c
 entre o dispositivo OBD e dois microserviços. O desenho completo está em [`docs/`](docs/README.md).
 
 > **Estado:** o projeto está em desenvolvimento. Contas, veículos, prazos, manutenções e despesas já
-> funcionam. Os microserviços, os alertas em tempo real e o simulador OBD ainda não.
+> funcionam. O simulador OBD já envia leituras para o broker; os microserviços e os alertas em tempo real
+> ainda não.
 
 ## Arrancar com Docker
 
@@ -258,7 +259,8 @@ mostrar a alguém ou abrir no telemóvel.
 | Mudei a palavra-passe da base e deixou de ligar | O volume foi criado com a antiga | Repor a antiga, ou `docker compose down -v` (apaga os dados) |
 | Os testes dizem que a base de testes não existe | Volume antigo | Criar as bases (ver [Testes](#testes)) |
 | No Linux não consigo editar o `.env` de um serviço | Os contentores correm como `root` | `sudo chown -R "$(id -u):$(id -g)" backend` |
-| O simulador não arranca | Os ficheiros não estão em `obd-simulator/` | Problema conhecido, por corrigir |
+| O simulador OBD não arranca com o `docker compose up` | Está no perfil `simulator`, fora do arranque normal | `docker compose --profile simulator up obd-simulator` (ver [`obd-simulator/README.md`](obd-simulator/README.md)) |
+| O ms-obd descarta as leituras do simulador (V5) | `SPEED_FACTOR` alto para o limite de velocidade do ms-obd | Subir `MAX_SPEED_KMH` em `backend/ms-obd/.env` e reiniciar o `ms-obd-consumer` (ver [`obd-simulator/README.md`](obd-simulator/README.md)) |
 
 ## Estrutura
 

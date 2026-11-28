@@ -185,7 +185,8 @@ services:
 
   # ---------- Dispositivo OBD simulado ----------
   # Usa o mesmo Dockerfile dos serviços Laravel (PHP + Composer), mas sem o entrypoint Laravel (não há artisan nem .env.example).
-  # Não arranca com "docker compose up" (perfil "simulator"). Arrancar com:  docker compose up obd-simulator
+  # Não arranca com "docker compose up" (perfil "simulator"). Arrancar com:  docker compose --profile simulator up obd-simulator
+  # Variáveis OBD_* no .env da raiz; ver obd-simulator/README.md.
   obd-simulator:
     <<: *laravel
     profiles: ["simulator"]
