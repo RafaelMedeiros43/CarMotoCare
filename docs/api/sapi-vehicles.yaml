@@ -693,6 +693,10 @@ paths:
       - OBD
       summary: Guardar uma leitura do OBD (microserviço OBD)
       operationId: createReading
+      description: Guarda a leitura mesmo que a km não suba (a km do veículo só muda com PUT /mileage). Aceita a
+        leitura de um dispositivo que já não está emparelhado com o veículo (o device_id não tem FK), mas essa
+        leitura não conta em GET /readings/latest. Se for do dispositivo emparelhado e mais recente do que o
+        lastReadingAt dele, atualiza-o (nunca recua). Uma leitura repetida (QoS 1) fica guardada outra vez.
       parameters:
       - $ref: '#/components/parameters/VehicleId'
       - $ref: '#/components/parameters/UserIdOptional'
@@ -704,7 +708,7 @@ paths:
               $ref: '#/components/schemas/ReadingCreate'
       responses:
         '201':
-          description: Leitura guardada
+          description: Leitura guardada (o ObdState da própria leitura, com o deviceId dela)
           content:
             application/json:
               schema:
@@ -719,14 +723,16 @@ paths:
       - OBD
       summary: Leitura mais recente do veículo
       operationId: getLatestReading
-      description: km, oilTemp e gps anuláveis; um parâmetro conta como suportado se vier preenchido. Sem leituras
-        devolve 200 com tudo nulo.
+      description: Estado do dispositivo emparelhado agora. deviceId é esse dispositivo (nulo se não houver);
+        readAt, km, oilTemp e gps vêm da leitura mais recente dele neste veículo, por readAt (nulos se ainda não
+        houver). As leituras de dispositivos anteriores ficam guardadas, mas não contam. Um parâmetro conta como
+        suportado se vier preenchido.
       parameters:
       - $ref: '#/components/parameters/VehicleId'
       - $ref: '#/components/parameters/UserIdOptional'
       responses:
         '200':
-          description: Última leitura (campos anuláveis)
+          description: Estado do OBD (campos anuláveis)
           content:
             application/json:
               schema:
@@ -1695,13 +1701,18 @@ components:
       properties:
         latitude:
           type: number
+          minimum: -90
+          maximum: 90
           example: 37.7417
         longitude:
           type: number
+          minimum: -180
+          maximum: 180
           example: -25.671
       required:
       - latitude
       - longitude
+      description: Sempre as duas coordenadas (nunca só uma).
     ObdDevicePair:
       type: object
       properties:
@@ -1742,6 +1753,8 @@ components:
           format: date-time
           example: '2026-11-06T10:48:00Z'
           nullable: true
+          description: readAt da leitura mais recente deste dispositivo neste veículo (POST /readings). Nulo até à
+            primeira.
       required:
       - deviceId
       - vehicleId
@@ -1755,6 +1768,8 @@ components:
         deviceId:
           type: string
           nullable: true
+          description: Dispositivo emparelhado agora (nulo se não houver). Na resposta de POST /readings é o
+            dispositivo da leitura.
         readAt:
           type: string
           format: date-time
@@ -1777,12 +1792,14 @@ components:
           - $ref: '#/components/schemas/Gps'
       required:
       - vehicleId
+      - deviceId
       - readAt
       - km
       - oilTemp
       - gps
-      description: Última leitura do OBD. km, oilTemp e gps são anuláveis; um parâmetro conta como suportado se
-        vier preenchido. Sem leituras, vem tudo nulo (a km do veículo é o valor inicial).
+      description: Estado do OBD do veículo, o dispositivo emparelhado e a leitura mais recente dele. km, oilTemp e
+        gps são anuláveis; um parâmetro conta como suportado se vier preenchido. Sem leituras desse dispositivo,
+        readAt, km, oilTemp e gps vêm nulos (a km do veículo é o valor inicial); sem dispositivo, também deviceId.
     MileageUpdate:
       type: object
       properties:
@@ -1843,18 +1860,29 @@ components:
       properties:
         deviceId:
           type: string
+          maxLength: 50
+          pattern: '^[A-Za-z0-9_-]+$'
+          example: OBD-7F3A-0001
+          description: O mesmo formato do emparelhamento (ObdDevicePair).
         readAt:
           type: string
           format: date-time
           example: '2026-11-06T10:48:00Z'
+          description: Data e hora ISO 8601 com fuso horário e sem frações de segundo (ex. 2026-11-06T10:48:00Z ou
+            2026-11-06T11:48:00+01:00).
         km:
           type: integer
           minimum: 0
+          maximum: 2147483647
           example: 68420
           description: Quilómetros.
           nullable: true
         oilTemp:
           type: number
+          minimum: -40
+          maximum: 200
+          example: 89.5
+          description: Temperatura do óleo em °C (guardada com uma casa decimal).
           nullable: true
         gps:
           nullable: true
@@ -1863,7 +1891,9 @@ components:
       required:
       - deviceId
       - readAt
-      description: Leitura do OBD já validada pelo Microserviço OBD. km, oilTemp e gps anuláveis.
+      description: Leitura do OBD já validada pelo Microserviço OBD. A SAPI volta a verificar os formatos e os
+        limites da V3 (docs/mqtt/mqtt-contract.md), mas não a janela de tempo do readAt (V2). km, oilTemp e gps
+        são anuláveis (ausente conta como nulo). Campos extra são ignorados.
     AlertCreate:
       type: object
       properties:
