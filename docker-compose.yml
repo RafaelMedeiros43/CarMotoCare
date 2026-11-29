@@ -47,12 +47,16 @@ services:
   rabbitmq:
     image: rabbitmq:4-management-alpine
     restart: unless-stopped
+    # Nome fixo: o RabbitMQ guarda os dados numa pasta com o nome da máquina; sem isto,
+    # cada contentor novo começava sem os utilizadores e as filas do anterior.
+    hostname: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
     volumes:
       - rabbitdata:/var/lib/rabbitmq
       - ./infra/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-carmotocare.conf:ro
     ports:
       - "127.0.0.1:1883:1883"     # MQTT (sem TLS, só para testes locais)
       - "127.0.0.1:15672:15672"   # consola de gestão
@@ -60,6 +64,50 @@ services:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       retries: 10
+
+  # Cria os utilizadores MQTT e as permissões a partir do .env, e termina (infra/rabbitmq/init.sh).
+  # Usa o rabbitmqctl, que se autentica com o cookie guardado no volume do broker (só leitura).
+  rabbitmq-init:
+    image: rabbitmq:4-management-alpine
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: "on-failure:3"   # repete se a ligação ao broker falhar
+    entrypoint: ["sh", "/init/init.sh"]
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      MQTT_MS_OBD_USER: ${MQTT_MS_OBD_USER:-}
+      MQTT_MS_OBD_PASSWORD: ${MQTT_MS_OBD_PASSWORD:-}
+      MQTT_MS_ALERTS_USER: ${MQTT_MS_ALERTS_USER:-}
+      MQTT_MS_ALERTS_PASSWORD: ${MQTT_MS_ALERTS_PASSWORD:-}
+      MQTT_EAPI_USER: ${MQTT_EAPI_USER:-}
+      MQTT_EAPI_PASSWORD: ${MQTT_EAPI_PASSWORD:-}
+      MQTT_DEVICES: ${MQTT_DEVICES:-}
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq:ro
+      - ./infra/rabbitmq/init.sh:/init/init.sh:ro
+
+  # Verifica as permissões MQTT (infra/rabbitmq/check-permissions.php). Só corre quando pedido:
+  #   docker compose run --rm rabbitmq-check
+  # Reutiliza o php-mqtt instalado para o ms-obd, por isso o ms-obd tem de ter arrancado uma vez.
+  rabbitmq-check:
+    build:
+      context: ./backend
+    profiles: ["check"]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    entrypoint: ["php", "/check/check-permissions.php"]
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+      MQTT_MS_OBD_PASSWORD: ${MQTT_MS_OBD_PASSWORD:-}
+      MQTT_MS_ALERTS_PASSWORD: ${MQTT_MS_ALERTS_PASSWORD:-}
+      MQTT_EAPI_PASSWORD: ${MQTT_EAPI_PASSWORD:-}
+      MQTT_DEVICES: ${MQTT_DEVICES:-}
+    volumes:
+      - ./infra/rabbitmq/check-permissions.php:/check/check-permissions.php:ro
+      - ms_obd_vendor:/app/vendor:ro
 
   nginx:
     build:
@@ -76,7 +124,7 @@ services:
     <<: *laravel
     volumes:
       - ./backend/eapi-web:/app
-      - eapi_web_vendor:/app/vendor   # dependências dentro do Docker (rápido no Windows)
+      - eapi_web_vendor:/app/vendor   # dependências dentro do Docker
     environment:
       PORT: 8080
       JWT_SECRET: ${JWT_SECRET}
@@ -98,7 +146,7 @@ services:
         condition: service_healthy
     volumes:
       - ./backend/sapi-vehicles:/app
-      - sapi_vehicles_vendor:/app/vendor   # dependências dentro do Docker (rápido no Windows)
+      - sapi_vehicles_vendor:/app/vendor   # dependências dentro do Docker
     environment:
       <<: *db-env
       PORT: 8081
@@ -110,7 +158,7 @@ services:
     <<: *laravel
     volumes:
       - ./backend/sapi-users:/app
-      - sapi_users_vendor:/app/vendor   # dependências dentro do Docker (rápido no Windows)
+      - sapi_users_vendor:/app/vendor   # dependências dentro do Docker
     environment:
       <<: *db-env
       PORT: 8082
@@ -130,7 +178,7 @@ services:
     <<: *laravel
     volumes:
       - ./backend/sapi-workshops:/app
-      - sapi_workshops_vendor:/app/vendor   # dependências dentro do Docker (rápido no Windows)
+      - sapi_workshops_vendor:/app/vendor   # dependências dentro do Docker 
     environment:
       PORT: 8083
     ports:
@@ -141,7 +189,7 @@ services:
     <<: *laravel
     volumes:
       - ./backend/ms-obd:/app
-      - ms_obd_vendor:/app/vendor   # dependências dentro do Docker (rápido no Windows)
+      - ms_obd_vendor:/app/vendor   # dependências dentro do Docker 
     environment:
       PORT: 8084
     ports:
@@ -153,13 +201,15 @@ services:
       retries: 30
       start_period: 120s   # primeiro arranque: composer install dentro do contentor
 
-  # Consumidor MQTT: lê a telemetria publicada pelos dispositivos OBD (via RabbitMQ).
+  # Consumidor MQTT: lê a telemetria publicada pelos dispositivos OBD via RabbitMQ.
   # Partilha o código e o volume vendor com o ms-obd, por isso só arranca depois de o ms-obd estar saudável.
   ms-obd-consumer:
     <<: *laravel
     depends_on:
       rabbitmq:
         condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
       ms-obd:
         condition: service_healthy
       sapi-vehicles:
@@ -169,22 +219,23 @@ services:
       - ms_obd_vendor:/app/vendor
     environment:
       LOG_CHANNEL: stderr
-      MQTT_USERNAME: ${MQTT_MS_OBD_USER:-${RABBITMQ_DEFAULT_USER}}
-      MQTT_PASSWORD: ${MQTT_MS_OBD_PASSWORD:-${RABBITMQ_DEFAULT_PASS}}
+      # Sem valor por defeito: com a variável vazia o broker recusa a ligação (não entra como admin).
+      MQTT_USERNAME: ${MQTT_MS_OBD_USER:-}
+      MQTT_PASSWORD: ${MQTT_MS_OBD_PASSWORD:-}
     command: ["php", "artisan", "obd:consume"]
 
   ms-alerts:
     <<: *laravel
     volumes:
       - ./backend/ms-alerts:/app
-      - ms_alerts_vendor:/app/vendor   # dependências dentro do Docker (rápido no Windows)
+      - ms_alerts_vendor:/app/vendor   # dependências dentro do Docker
     environment:
       PORT: 8085
     ports:
       - "127.0.0.1:8085:8085"
 
   # ---------- Dispositivo OBD simulado ----------
-  # Usa o mesmo Dockerfile dos serviços Laravel (PHP + Composer), mas sem o entrypoint Laravel (não há artisan nem .env.example).
+  # Usa o mesmo Dockerfile dos serviços Laravel (PHP + Composer), mas sem o entrypoint Laravel.
   # Não arranca com "docker compose up" (perfil "simulator"). Arrancar com:  docker compose --profile simulator up obd-simulator
   # Variáveis OBD_* no .env da raiz; ver obd-simulator/README.md.
   obd-simulator:
@@ -194,6 +245,8 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
     entrypoint: ["sh", "-c", "[ -f vendor/autoload.php ] || composer install --no-interaction --prefer-dist --no-dev --no-progress || exit 1; exec php simulator.php"]
     volumes:
       - ./obd-simulator:/app
@@ -202,8 +255,8 @@ services:
       DEVICE_ID: ${OBD_DEVICE_ID:-OBD-7F3A-0001}
       MQTT_HOST: rabbitmq
       MQTT_PORT: 1883
-      MQTT_USERNAME: ${OBD_MQTT_USERNAME:-${RABBITMQ_DEFAULT_USER}}   # em produção: um utilizador por dispositivo
-      MQTT_PASSWORD: ${OBD_MQTT_PASSWORD:-${RABBITMQ_DEFAULT_PASS}}
+      MQTT_USERNAME: ${OBD_MQTT_USERNAME:-}   # vazio: o simulador usa o DEVICE_ID, um utilizador por dispositivo
+      MQTT_PASSWORD: ${OBD_MQTT_PASSWORD:-}
       START_KM: ${OBD_START_KM:-68420}
       INTERVAL_S: ${OBD_INTERVAL_S:-5}
       SPEED_FACTOR: ${OBD_SPEED_FACTOR:-1}

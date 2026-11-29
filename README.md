@@ -52,6 +52,8 @@ Todos os comandos correm na pasta raiz do projeto.
 
 4. No mesmo `.env`, escolher as palavras-passe `POSTGRES_PASSWORD` e `RABBITMQ_DEFAULT_PASS`
    **antes** do primeiro arranque. Se a porta 80 estiver ocupada, mudar `HTTP_PORT` (por exemplo `8000`).
+   As palavras-passe dos utilizadores MQTT (ver [Broker MQTT](#broker-mqtt)) podem ficar com os valores de
+   exemplo em desenvolvimento.
 
 5. Construir e arrancar:
 
@@ -68,7 +70,8 @@ Todos os comandos correm na pasta raiz do projeto.
 docker compose ps
 ```
 
-Todos os serviços devem aparecer como `Up`. Depois:
+Todos os serviços devem aparecer como `Up`. O `rabbitmq-init` não aparece na lista porque só cria os
+utilizadores do broker e termina (`docker compose ps -a` mostra-o como `Exited (0)`). Depois:
 
 | Endereço | O que é |
 |---|---|
@@ -127,6 +130,11 @@ Depois, conforme o que veio no `pull`:
 - variáveis novas num `.env.example`: acrescentá-las à mão ao `.env` correspondente, que não é
   substituído.
 
+> **Utilizadores do broker:** um `.env` anterior a esta configuração não os tem. É preciso preencher as
+> variáveis `MQTT_*` e `OBD_*` do [`.env.example`](.env.example); sem isso o `rabbitmq-init` falha e o
+> `ms-obd-consumer` não arranca. Na primeira atualização o RabbitMQ também começa do zero (perde as filas e
+> os utilizadores criados à mão); os dados da aplicação não mudam.
+
 ### Desenvolver o frontend com atualização automática
 
 Opcional. Precisa de Node 22 no computador e do Docker ligado (o `/api` é reencaminhado para a porta 8080).
@@ -139,6 +147,33 @@ npm run dev
 
 Neste modo o ecrã de login tem o botão «Seguinte», que entra com **dados falsos**. Para testar a
 aplicação a sério, iniciar sessão com uma conta.
+
+## Broker MQTT
+
+Cada cliente entra no RabbitMQ com o seu utilizador e só pode usar os seus tópicos
+([contrato MQTT](docs/mqtt/mqtt-contract.md), secção 1). O anónimo é recusado, e o `admin` serve só para a
+consola. O serviço `rabbitmq-init` cria os utilizadores e as permissões em cada arranque, a partir do `.env`:
+
+| Variáveis | Utilizador |
+|---|---|
+| `MQTT_MS_OBD_USER` e `MQTT_MS_OBD_PASSWORD` | `ms-obd` |
+| `MQTT_MS_ALERTS_USER` e `MQTT_MS_ALERTS_PASSWORD` | `ms-alerts` |
+| `MQTT_EAPI_USER` e `MQTT_EAPI_PASSWORD` | `eapi` |
+| `MQTT_DEVICES` | um por dispositivo OBD: `deviceId:palavra-passe`, separados por vírgulas |
+
+Os nomes dos três serviços são fixos. As palavras-passe dos dispositivos não podem ter `,` nem `:`.
+
+- **Novo dispositivo ou palavra-passe nova:** mudar o `.env` e correr `docker compose up -d`. Emparelhar um
+  dispositivo na app não o cria no broker.
+- **Retirar um dispositivo** da `MQTT_DEVICES` não apaga o utilizador: apagá-lo com
+  `docker compose exec rabbitmq rabbitmqctl delete_user <deviceId>`.
+- **Verificar as permissões** (o `ms-obd` tem de ter arrancado pelo menos uma vez):
+
+  ```bash
+  docker compose run --rm rabbitmq-check
+  ```
+
+O TLS (porta 8883) ainda não está configurado: a porta 1883 só está aberta no próprio computador.
 
 ## Testes
 
@@ -260,6 +295,8 @@ mostrar a alguém ou abrir no telemóvel.
 | Os testes dizem que a base de testes não existe | Volume antigo | Criar as bases (ver [Testes](#testes)) |
 | No Linux não consigo editar o `.env` de um serviço | Os contentores correm como `root` | `sudo chown -R "$(id -u):$(id -g)" backend` |
 | O simulador OBD não arranca com o `docker compose up` | Está no perfil `simulator`, fora do arranque normal | `docker compose --profile simulator up obd-simulator` (ver [`obd-simulator/README.md`](obd-simulator/README.md)) |
+| `service "rabbitmq-init" didn't complete successfully` | Falta ou está errada uma variável `MQTT_*` no `.env` | Ver `docker compose logs rabbitmq-init`, corrigir e repetir `docker compose up -d` |
+| O simulador é recusado pelo broker | O `OBD_DEVICE_ID` não está na `MQTT_DEVICES` ou a palavra-passe é diferente | Acertar o `.env` e correr `docker compose up -d` |
 | O ms-obd descarta as leituras do simulador (V5) | `SPEED_FACTOR` alto para o limite de velocidade do ms-obd | Subir `MAX_SPEED_KMH` em `backend/ms-obd/.env` e reiniciar o `ms-obd-consumer` (ver [`obd-simulator/README.md`](obd-simulator/README.md)) |
 
 ## Estrutura

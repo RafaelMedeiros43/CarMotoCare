@@ -3,13 +3,37 @@
 Alinhado com a arquitetura v17 e a SAPI Veículos v8.
 
 == 1. Broker ==
-- RabbitMQ com o plugin rabbitmq_mqtt (MQTT 3.1.1; os "/" dos tópicos passam a "." nas routing keys).
+- RabbitMQ com o plugin rabbitmq_mqtt (MQTT 3.1.1; os "/" dos tópicos passam a "." nas routing keys da
+  exchange amq.topic).
 - Porta 8883 (MQTT + TLS) exposta só para os dispositivos OBD; porta 1883 só na rede interna (microserviços e
-  EAPI Web).
-- Autenticação: um utilizador RabbitMQ por dispositivo (username = deviceId, palavra-passe própria), com
-  permissão de publicar só no seu tópico. Os microserviços e a EAPI têm cada um o seu utilizador interno.
-  (Permissões por tópico com a variável {username} do RabbitMQ: confirmar na configuração.)
+  EAPI Web). O TLS está POR FAZER: até lá só existe a 1883, aberta no computador apenas em 127.0.0.1.
 - Payloads em JSON UTF-8, nomes em camelCase, datas em ISO 8601 UTC (ex.: "2026-11-22T21:51:00Z").
+
+Autenticação (quem pode entrar): obrigatória, ligações sem utilizador são recusadas. Cada cliente tem o seu
+utilizador RabbitMQ e a sua palavra-passe:
+  - um por dispositivo, com username = deviceId;
+  - um por serviço: ms-obd, ms-alerts e eapi;
+  - o admin serve só para gerir o broker (consola); nenhum serviço nem dispositivo o usa.
+
+Autorização (o que cada um pode fazer): permissões por tópico; o que não está na tabela é recusado.
+
+| Utilizador             | Pode publicar em         | Pode subscrever   |
+|------------------------|--------------------------|-------------------|
+| dispositivo (deviceId) | obd/telemetry/{deviceId} | nada              |
+| ms-obd                 | app/vehicle/state        | obd/telemetry/+   |
+| ms-alerts              | app/alert/created        | app/vehicle/state |
+| eapi                   | nada                     | app/alert/created |
+
+- Um cliente que publique onde não pode é desligado pelo broker.
+- O client id MQTT de um serviço começa pelo seu username (ex.: ms-obd, ms-obd-publisher). Cada serviço só tem
+  acesso às suas filas de subscrição (mqtt-subscription-{clientId}qos1).
+
+Criação dos utilizadores: o serviço rabbitmq-init do docker-compose cria-os no arranque, com as permissões, a
+partir do .env da raiz:
+  - serviços: MQTT_MS_OBD_USER e _PASSWORD, MQTT_MS_ALERTS_USER e _PASSWORD, MQTT_EAPI_USER e _PASSWORD;
+  - dispositivos: MQTT_DEVICES, pares deviceId:palavra-passe separados por vírgulas (palavras-passe sem "," nem
+    ":"; um deviceId não pode ser admin, ms-obd, ms-alerts nem eapi).
+Emparelhar um dispositivo na app não cria o utilizador no broker: o dispositivo tem de estar no MQTT_DEVICES.
 
 == 2. Resumo ==
 | Tópico                   | Publica                      | Subscreve                          | QoS | Sessão do subscritor |
@@ -115,16 +139,17 @@ configurado por variáveis de ambiente. No Docker, cada variável lê-se do .env
 |               |                   |                       | - ou _, as mesmas regras da SAPI)                    |
 | MQTT_HOST     | (fixo no compose) | rabbitmq              | endereço do broker                                   |
 | MQTT_PORT     | (fixo no compose) | 1883                  | 1883 sem TLS; com 8883 o TLS liga-se sozinho         |
-| MQTT_USERNAME | OBD_MQTT_USERNAME | RABBITMQ_DEFAULT_USER | utilizador MQTT; sem ele, o simulador usa o deviceId |
-|               |                   |                       | (o previsto na secção 1)                             |
-| MQTT_PASSWORD | OBD_MQTT_PASSWORD | RABBITMQ_DEFAULT_PASS | palavra-passe MQTT                                   |
+| MQTT_USERNAME | OBD_MQTT_USERNAME | o deviceId            | utilizador MQTT; deixar vazio (secção 1)             |
+| MQTT_PASSWORD | OBD_MQTT_PASSWORD | (nenhum)              | palavra-passe do dispositivo, igual à que está no    |
+|               |                   |                       | MQTT_DEVICES                                         |
 | START_KM      | OBD_START_KM      | 68420                 | km inicial: igual à km do veículo na app             |
 | INTERVAL_S    | OBD_INTERVAL_S    | 5                     | segundos entre leituras                              |
 | SPEED_FACTOR  | OBD_SPEED_FACTOR  | 1                     | multiplica os km (1 = real; 200 para a demo chegar   |
 |               |                   |                       | aos 1000 km do alerta em poucos minutos)             |
 | MODE          | OBD_MODE          | normal                | normal, invalid-km ou bad-payload (ver abaixo)       |
 
-Até o broker ter um utilizador por dispositivo, o compose liga o simulador com o utilizador admin do RabbitMQ.
+O OBD_DEVICE_ID tem de estar no MQTT_DEVICES (secção 1) com a mesma palavra-passe do OBD_MQTT_PASSWORD, senão
+o broker recusa a ligação.
 
 Arrancar (na raiz do projeto; não arranca com o "docker compose up" normal, por causa do perfil "simulator"):
   docker compose --profile simulator up obd-simulator
