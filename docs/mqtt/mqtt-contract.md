@@ -98,6 +98,19 @@ Regra no Microserviço Manutenção e Alertas:
                      kmRemaining calculado pela SAPI)
   senão: nada.
 
+Validação do estado recebido (o que não cumprir é descartado e registado em log, sem chamar a SAPI):
+  S1  JSON objeto válido.
+  S2  vehicleId é um UUID.
+  S3  km é um inteiro >= 0 e nextAlertKm é um inteiro >= 0 ou null.
+      Campos extra (userId, previousKm, readAt) são ignorados: o userId vem na resposta do POST /alerts.
+Falhas ao criar os alertas:
+  - Cada peça é tratada à parte: uma peça que falhe não impede as outras.
+  - POST /alerts com 409 (já há alerta aberto): ignora, sem publicar.
+  - Qualquer outra falha (SAPI em baixo, 5xx, publicação falhada): fica em log e o processo continua.
+    Não há fila de repetição: o broker já recebeu a confirmação (PUBACK) quando a mensagem foi entregue. O
+    estado seguinte repete a regra e recupera o alerta, porque a peça continua sem alerta aberto
+    (openAlert=false) e criar de novo é inofensivo (409).
+
 == 5. app/alert/created ==
 Publicado depois de cada POST /alerts com sucesso (201), tanto por km como pela tarefa diária.
 
@@ -116,6 +129,8 @@ Publicado depois de cada POST /alerts com sucesso (201), tanto por km como pela 
   "createdAt": "2026-11-22T21:51:01Z"
 }
 
+- O payload constrói-se a partir da resposta 201 da SAPI: alertId é o id do Alert; status e closedAt não se
+  publicam; os restantes campos são iguais.
 - userId é obrigatório: a EAPI usa-o para escolher o canal do WebSocket (canal privado users.{userId} no
   Laravel Reverb). Por isso a SAPI Veículos v8 passou a devolver userId no Alert (o microserviço não precisa
   de outro pedido para os alertas por data).
