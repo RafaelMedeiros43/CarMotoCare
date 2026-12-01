@@ -307,7 +307,8 @@ paths:
       summary: Alterar intervalo ou referência
       operationId: updatePart
       description: Pelo menos um limite (km ou meses) tem de ficar ativo. `lastServiceKm` não pode ser superior
-        à km atual e `lastServiceDate` não pode ser no futuro.
+        à km atual e `lastServiceDate` não pode ser no futuro. Se o intervalo ou o último serviço mudarem de facto,
+        o alerta aberto da peça é fechado, na mesma transação.
       parameters:
       - $ref: '#/components/parameters/VehicleId'
       - $ref: '#/components/parameters/UserIdOptional'
@@ -335,8 +336,11 @@ paths:
       - Peças
       summary: Peças por filtro (microserviço de alertas)
       operationId: filterParts
-      description: Usado pelo Microserviço Manutenção e Alertas quando `nextAlertKm - km <= 1000` (para saber que peças
-        precisam de alerta) e na tarefa diária (peças por data e verificação de segurança das peças por km).
+      description: >-
+        Usado pelo Microserviço Manutenção e Alertas quando `nextAlertKm - km <= 1000` (para saber que peças
+        precisam de alerta) e na tarefa diária (peças por data e verificação de segurança das peças por km). Os
+        filtros juntam-se com E; sem filtros devolve as peças de todos os veículos. Um `vehicleId` que não existe
+        devolve uma lista vazia. Ordem: por veículo e, em cada veículo, pela ordem do plano.
       parameters:
       - $ref: '#/components/parameters/PartVehicle'
       - $ref: '#/components/parameters/KmRemainingLte'
@@ -351,6 +355,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Part'
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /vehicles/{vehicleId}/maintenances:
     get:
       tags:
@@ -554,8 +560,8 @@ paths:
       - Alertas
       summary: Listar alertas
       operationId: listAlerts
-      description: Sem `X-User-Id` devolve alertas de todos os veículos (uso dos microserviços). Não existe endpoint
-        para fechar alertas.
+      description: Sem `X-User-Id` devolve alertas de todos os veículos (uso dos microserviços). Os mais recentes
+        primeiro. Não existe endpoint para fechar alertas.
       parameters:
       - $ref: '#/components/parameters/UserIdOptional'
       - $ref: '#/components/parameters/AlertVehicle'
@@ -570,6 +576,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Alert'
+        '400':
+          $ref: '#/components/responses/BadRequest'
     post:
       tags:
       - Alertas
@@ -610,6 +618,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Alert'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
   /vehicles/{vehicleId}/obd-device:
@@ -878,14 +888,19 @@ components:
       in: query
       schema:
         type: integer
-      description: 'Só peças com km em falta menor ou igual a este valor (PRESSUPOSTO: o PDF só diz "peças por filtro").'
+        minimum: -2147483648
+        maximum: 2147483647
+      description: 'Só peças com km em falta menor ou igual a este valor, incluindo as vencidas (km em falta negativos).
+        Exclui as peças sem intervalo em km (PRESSUPOSTO: o PDF só diz "peças por filtro").'
     DueWithinDays:
       name: dueWithinDays
       in: query
       schema:
         type: integer
         minimum: 0
-      description: Só peças cuja data prevista ocorre nos próximos N dias (PRESSUPOSTO).
+        maximum: 36500
+      description: Só peças com data prevista até daqui a N dias, incluindo as vencidas. Exclui as peças sem intervalo
+        em meses (PRESSUPOSTO).
     OpenAlertQ:
       name: openAlert
       in: query
@@ -1906,6 +1921,8 @@ components:
           $ref: '#/components/schemas/AlertTrigger'
         title:
           type: string
+          minLength: 1
+          maxLength: 100
         partId:
           type: string
           format: uuid
@@ -1919,17 +1936,21 @@ components:
         targetKm:
           type: integer
           minimum: 0
+          maximum: 2147483647
           example: 68420
           description: Quilómetros.
-        kmRemaining:
-          type: integer
       required:
       - vehicleId
       - type
       - trigger
       - title
-      description: Criado pelo Microserviço Manutenção e Alertas. 409 se já existir alerta aberto equivalente (mesmo
-        veículo, tipo e peça/prazo). Depois da criação o microserviço publica `app/alert/created`.
+      description: Criado pelo Microserviço Manutenção e Alertas. `MANUTENCAO` exige `partId`; `IUC`, `SEGURO` e
+        `INSPECAO` exigem `deadlineId` e só disparam por `DATA`; os dois ids nunca vêm juntos. O gatilho `KM` exige
+        `targetKm` e o gatilho `DATA` exige `dueDate`; o valor do outro gatilho é opcional e guarda-se. `kmRemaining`
+        não se envia (calcula-se); campos extra são ignorados. 404 se o veículo não existir, ou se a peça ou o prazo
+        desse tipo não for desse veículo. 409 se já houver um alerta aberto para a peça ou o prazo, se o prazo já não
+        estiver pendente, ou se a peça não tiver o limite do gatilho. Depois da criação o microserviço publica
+        `app/alert/created`.
     PendingInspection:
       type: object
       properties:

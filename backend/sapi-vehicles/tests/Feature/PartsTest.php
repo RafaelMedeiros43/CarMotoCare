@@ -391,23 +391,71 @@ class PartsTest extends TestCase
         $vehicle = $this->vehicle();
         $part = $this->part($vehicle);
         $other = $this->part($vehicle, ['name' => 'Filtro de ar']);
-        $alert = Alert::create([
-            'vehicle_id' => $vehicle->id,
-            'type' => 'MANUTENCAO',
-            'trigger' => 'KM',
-            'status' => 'ABERTO',
-            'title' => 'Óleo e filtro de óleo',
-            'part_id' => $part->id,
-            'target_km' => 65000,
-        ]);
 
         $this->patchPart($part, ['intervalKm' => 20000, 'lastServiceKm' => 59000])->assertOk();
 
         $this->assertSame(60000, $vehicle->fresh()->km);
         $this->assertSame(10000, $other->fresh()->interval_km);
         $this->assertSame(55000, $other->fresh()->last_service_km);
-        $this->assertSame('ABERTO', $alert->fresh()->status); // R9: só a manutenção fecha o alerta
         $this->assertDatabaseCount('maintenances', 0);
+    }
+
+    /** Alerta por km da peça: aberto, ou fechado na data indicada. */
+    private function alert(Part $part, ?string $closedAt = null): Alert
+    {
+        return Alert::create([
+            'vehicle_id' => $part->vehicle_id,
+            'type' => 'MANUTENCAO',
+            'trigger' => 'KM',
+            'status' => $closedAt === null ? 'ABERTO' : 'FECHADO',
+            'title' => $part->name,
+            'part_id' => $part->id,
+            'target_km' => 65000,
+            'closed_at' => $closedAt,
+        ]);
+    }
+
+    public function test_update_of_any_value_closes_the_open_alert_of_that_part_only(): void
+    {
+        $vehicle = $this->vehicle();
+        $otherAlert = $this->alert($this->part($vehicle, ['name' => 'Filtro de ar']));
+
+        $changes = [
+            'intervalKm' => 20000,
+            'intervalMonths' => 12,
+            'lastServiceKm' => 59000,
+            'lastServiceDate' => '2026-11-01',
+        ];
+
+        foreach ($changes as $field => $value) {
+            $part = $this->part($vehicle, ['name' => "Peça {$field}"]);
+            $old = $this->alert($part, closedAt: '2026-01-01 00:00:00');
+            $open = $this->alert($part);
+
+            $this->patchPart($part, [$field => $value])->assertOk();
+
+            $this->assertSame('FECHADO', $open->fresh()->status, $field);
+            $this->assertSame('2026-11-25 12:00:00', $open->fresh()->closed_at->toDateTimeString(), $field);
+            $this->assertSame('2026-01-01 00:00:00', $old->fresh()->closed_at->toDateTimeString(), $field);
+        }
+        $this->assertSame('ABERTO', $otherAlert->fresh()->status);
+    }
+
+    public function test_update_without_a_real_change_or_with_invalid_values_keeps_the_alert_open(): void
+    {
+        $part = $this->part($this->vehicle(), ['interval_months' => 12]);
+        $alert = $this->alert($part);
+
+        $this->patchPart($part, [
+            'intervalKm' => 10000,
+            'intervalMonths' => 12,
+            'lastServiceKm' => 55000,
+            'lastServiceDate' => '2026-06-10',
+        ])->assertOk();
+        // Km do último serviço acima da do veículo: nada é gravado.
+        $this->patchPart($part, ['intervalKm' => 20000, 'lastServiceKm' => 60001])->assertStatus(400);
+
+        $this->assertSame('ABERTO', $alert->fresh()->status);
     }
 
     public function test_update_without_any_field_to_change_is_400(): void

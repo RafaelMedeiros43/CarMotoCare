@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ListPartsRequest;
 use App\Http\Requests\ShowVehicleRequest;
 use App\Http\Requests\UpdatePartRequest;
 use App\Http\Resources\PartResource;
@@ -16,6 +17,12 @@ class PartController extends Controller
     public function index(ShowVehicleRequest $request, string $vehicleId): AnonymousResourceCollection
     {
         return PartResource::collection($this->parts->listForVehicle($vehicleId, $request->userId()));
+    }
+
+    /** GET /parts */
+    public function filter(ListPartsRequest $request): AnonymousResourceCollection
+    {
+        return PartResource::collection($this->parts->filter($request->validated()));
     }
 
     /** PATCH /vehicles/{vehicleId}/parts/{partId} */

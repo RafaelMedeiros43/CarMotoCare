@@ -93,8 +93,9 @@ Publicado só quando a km do veículo sobe.
 Regra no Microserviço Manutenção e Alertas:
   se nextAlertKm != null e nextAlertKm - km <= 1000:
       GET /parts?vehicleId={vehicleId}&kmRemainingLte=1000&openAlert=false
-      por cada peça: POST /alerts (type MANUTENCAO, trigger KM, partId, targetKm = nextKm,
-                     kmRemaining, title = nome da peça) e publica app/alert/created
+      por cada peça: POST /alerts (vehicleId, type MANUTENCAO, trigger KM, partId, targetKm = nextKm,
+                     title = nome da peça) e publica app/alert/created com a resposta 201 (traz o
+                     kmRemaining calculado pela SAPI)
   senão: nada.
 
 == 5. app/alert/created ==

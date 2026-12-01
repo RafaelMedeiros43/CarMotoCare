@@ -16,8 +16,9 @@
   do veículo soma manutenções, inspeções e prazos pagos.
 - **R8** Registar uma manutenção com uma peça atualiza a km e a data do último serviço dessa peça e fecha o
   seu alerta. A manutenção não altera a quilometragem do veículo.
-- **R9** O utilizador não cria nem fecha alertas: só o sistema os cria, e fecham quando o utilizador regista a
-  manutenção da peça, o pagamento de IUC/seguro ou a inspeção.
+- **R9** O utilizador não cria nem fecha alertas à mão: só o sistema os cria, e fecham quando o utilizador regista
+  a manutenção da peça, o pagamento de IUC/seguro ou a inspeção, ou quando altera o intervalo ou o último serviço
+  da peça (o alerta antigo deixaria de ter os valores certos).
 - **R10** Apagar um veículo apaga em cascata tudo o que lhe pertence (peças, manutenções, inspeções, prazos,
   alertas, dispositivo OBD e leituras).
 - **R11** O e-mail da conta é único sem distinguir maiúsculas de minúsculas: guarda-se em minúsculas e sem
