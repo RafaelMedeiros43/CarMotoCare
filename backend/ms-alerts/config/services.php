@@ -18,6 +18,11 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    'sapi_vehicles' => [
+        'url' => env('SAPI_VEHICLES_URL', 'http://sapi-vehicles:8081'),
+        'timeout' => (int) env('SAPI_VEHICLES_TIMEOUT_SECONDS', 5),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],
