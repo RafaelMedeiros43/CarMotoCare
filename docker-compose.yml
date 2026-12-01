@@ -233,6 +233,35 @@ services:
       PORT: 8085
     ports:
       - "127.0.0.1:8085:8085"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://localhost:8085/health') ? 0 : 1);"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 120s   # primeiro arranque: composer install dentro do contentor
+
+  # Consumidor MQTT: lê os estados dos veículos (app/vehicle/state) e cria os alertas por km.
+  # Partilha o código e o volume vendor com o ms-alerts, por isso só arranca depois de o ms-alerts estar saudável.
+  ms-alerts-consumer:
+    <<: *laravel
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
+      ms-alerts:
+        condition: service_healthy
+      sapi-vehicles:
+        condition: service_started
+    volumes:
+      - ./backend/ms-alerts:/app
+      - ms_alerts_vendor:/app/vendor
+    environment:
+      LOG_CHANNEL: stderr
+      # Sem valor por defeito: com a variável vazia o broker recusa a ligação (não entra como admin).
+      MQTT_USERNAME: ${MQTT_MS_ALERTS_USER:-}
+      MQTT_PASSWORD: ${MQTT_MS_ALERTS_PASSWORD:-}
+    command: ["php", "artisan", "alerts:consume"]
 
   # ---------- Dispositivo OBD simulado ----------
   # Usa o mesmo Dockerfile dos serviços Laravel (PHP + Composer), mas sem o entrypoint Laravel.
