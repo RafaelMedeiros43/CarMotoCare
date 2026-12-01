@@ -7,6 +7,7 @@ use App\Models\Part;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Parts of the maintenance plan of a vehicle.
@@ -66,9 +67,9 @@ class PartService
     }
 
     /**
-     * Changes the interval and/or the reference (last service) of a part. No maintenance is created and no alert
-     * is closed (R9). The source becomes UTILIZADOR only when an interval ends up different from the current one.
-     * A field missing from the data is not changed.
+     * Changes the interval and/or the reference (last service) of a part. No maintenance is created. If a value
+     * really changes, the open alert of the part is closed (R9). The source becomes UTILIZADOR only when an interval
+     * ends up different from the current one. A field missing from the data is not changed.
      *
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      * @param  array{intervalKm?: ?int, intervalMonths?: ?int, lastServiceDate?: string, lastServiceKm?: int}  $data
@@ -104,11 +105,20 @@ class PartService
         }
 
         // isDirty compares after the casts, so "10000" over 10000 is not a change.
+        $changed = $part->isDirty();
         if ($part->isDirty(['interval_km', 'interval_months'])) {
             $part->interval_source = 'UTILIZADOR';
         }
 
-        $part->save();
+        DB::transaction(function () use ($part, $changed) {
+            $part->save();
+
+            // R9: the open alert was calculated with the old values. The alerts microservice creates a new one
+            // if the part is still close to its service.
+            if ($changed) {
+                $part->alerts()->where('status', 'ABERTO')->update(['status' => 'FECHADO', 'closed_at' => now()]);
+            }
+        });
 
         return $part->setRelation('vehicle', $vehicle);
     }
