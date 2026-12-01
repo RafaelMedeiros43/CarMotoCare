@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\ProblemException;
 use App\Models\Part;
 use App\Models\Vehicle;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -26,6 +27,42 @@ class PartService
 
         // PartResource needs the km of the vehicle: hand it over to avoid one query per part.
         return $parts->each->setRelation('vehicle', $vehicle);
+    }
+
+    /**
+     * Parts of every vehicle that match all the filters given, by vehicle and in the order of its plan.
+     * Used by the maintenance and alerts microservice. The filtering is done by the database.
+     *
+     * @param  array{vehicleId?: string, kmRemainingLte?: int|string, dueWithinDays?: int|string, openAlert?: string}  $filters
+     * @return Collection<int, Part>
+     */
+    public function filter(array $filters): Collection
+    {
+        $openAlert = fn (Builder $alerts) => $alerts->where('status', 'ABERTO');
+
+        return Part::query()
+            // Without this, the id and the dates of vehicles would overwrite the ones of the part.
+            ->select('parts.*')
+            ->join('vehicles', 'vehicles.id', '=', 'parts.vehicle_id')
+            ->when(isset($filters['vehicleId']), fn (Builder $q) => $q->where('parts.vehicle_id', $filters['vehicleId']))
+            ->when(
+                isset($filters['kmRemainingLte']),
+                fn (Builder $q) => $q->kmRemainingAtMost((int) $filters['kmRemainingLte']),
+            )
+            // "Today" comes from PHP, as in daysRemaining(), not from the clock of the database.
+            ->when(
+                isset($filters['dueWithinDays']),
+                fn (Builder $q) => $q->nextDateAtMost(today()->addDays((int) $filters['dueWithinDays'])->toDateString()),
+            )
+            ->when(isset($filters['openAlert']), fn (Builder $q) => $filters['openAlert'] === 'true'
+                ? $q->whereHas('alerts', $openAlert)
+                : $q->whereDoesntHave('alerts', $openAlert))
+            // PartResource needs the km of the vehicle: one query for all of them.
+            ->with('vehicle')
+            ->orderBy('parts.vehicle_id')
+            ->orderBy('parts.created_at')
+            ->orderBy('parts.id')
+            ->get();
     }
 
     /**

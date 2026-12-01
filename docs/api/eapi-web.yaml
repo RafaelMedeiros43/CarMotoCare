@@ -635,6 +635,7 @@ paths:
       - Peças
       summary: Alterar intervalo e referência de uma peça
       operationId: updatePart
+      description: Se o intervalo ou o último serviço mudarem de facto, o alerta aberto da peça é fechado.
       parameters:
       - $ref: '#/components/parameters/VehicleId'
       - $ref: '#/components/parameters/PartId'
@@ -663,8 +664,9 @@ paths:
       - Alertas
       summary: Listar alertas de todos os meus veículos
       operationId: listAlerts
-      description: 'Sem filtros no servidor (tipo, período e veículo no browser). Não existe endpoint para fechar
-        alertas: fecham-se ao registar custo de IUC/seguro, manutenção que atualize a peça, ou inspeção.'
+      description: 'Os mais recentes primeiro. Sem filtros no servidor (tipo, período e veículo no browser). Não
+        existe endpoint para fechar alertas: fecham-se ao registar custo de IUC/seguro, manutenção que atualize a
+        peça ou inspeção, ou ao alterar o intervalo ou o último serviço da peça.'
       responses:
         '200':
           description: Alertas

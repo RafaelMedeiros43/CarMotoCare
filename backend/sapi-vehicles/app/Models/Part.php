@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -67,6 +68,27 @@ class Part extends Model
         $nextDate = $this->nextDate();
 
         return $nextDate === null ? null : (int) today()->diffInDays($nextDate, false);
+    }
+
+    /**
+     * Parts with kmRemaining() up to this value, in SQL (GET /parts). The query needs the join with vehicles.
+     * Without a km interval the sum is NULL, so the part is left out. bigint: the sum can pass the INTEGER limit.
+     */
+    public function scopeKmRemainingAtMost(Builder $query, int $km): void
+    {
+        $query->whereRaw('parts.last_service_km::bigint + parts.interval_km - vehicles.km <= ?', [$km]);
+    }
+
+    /**
+     * Parts with nextDate() up to this date (YYYY-MM-DD), in SQL (GET /parts). Like addMonthsNoOverflow,
+     * PostgreSQL gives 31 Jan + 1 month = 28 Feb. Without a months interval the part is left out.
+     */
+    public function scopeNextDateAtMost(Builder $query, string $date): void
+    {
+        $query->whereRaw(
+            '(parts.last_service_date + make_interval(months => parts.interval_months))::date <= ?',
+            [$date],
+        );
     }
 
     public function vehicle(): BelongsTo

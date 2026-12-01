@@ -51,3 +51,6 @@ Route::get('/obd-devices/{deviceId}', [ObdDeviceController::class, 'lookup'])
 
 // Pending deadlines of every vehicle (for the alerts microservice; no X-User-Id).
 Route::get('/deadlines', [DeadlineController::class, 'pending']);
+
+// Parts of every vehicle, by filter (for the alerts microservice; no X-User-Id).
+Route::get('/parts', [PartController::class, 'filter']);

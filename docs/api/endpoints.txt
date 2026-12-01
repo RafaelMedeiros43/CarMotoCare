@@ -53,7 +53,7 @@ EAPI Web (29)
                                                               valor, quanto falta e a origem do intervalo
 Método   Caminho                                            Funcionalidade
 PATCH    /vehicles/{vehicleId}/parts/{partId}               Alterar o intervalo (km e/ou meses) e a referência (data e km do
-                                                            último serviço)
+                                                            último serviço); se mudarem, fecha o alerta aberto da peça
 GET      /alerts                                            Listar alertas de todos os meus veículos, sem filtros no servidor
 GET      /workshops                                         Pesquisar oficinas próximas (OpenStreetMap/Overpass)
 
@@ -78,7 +78,7 @@ GET      /vehicles/{vehicleId}/parts                        Listar as peças do 
                                                             quanto falta e a origem do intervalo
 PATCH    /vehicles/{vehicleId}/parts/{partId}               Alterar o intervalo (km e/ou meses; pelo menos um limite ativo) ou
                                                             a referência (data e km do último serviço, km não superior à km
-                                                            atual)
+                                                            atual); se mudarem, fecha o alerta aberto da peça
 GET      /parts                                             Peças por filtro (microserviço de alertas): vehicleId,
                                                             kmRemainingLte, dueWithinDays e openAlert
 GET      /vehicles/{vehicleId}/maintenances                 Histórico de manutenções
