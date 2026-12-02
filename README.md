@@ -1,350 +1,145 @@
-# CarMotoCare
+<div align="center">
 
-Aplicação web de gestão da manutenção de veículos (carros e motos), feita para a cadeira de
-Engenharia de Software. Cada utilizador regista os seus veículos e acompanha manutenções, inspeções,
-IUC, seguro e custos. Um dispositivo OBD simulado envia a quilometragem por MQTT e o sistema cria
-alertas quando uma peça se aproxima do fim do intervalo de manutenção ou quando um prazo legal se
-aproxima.
+# 🚗 CarMotoCare 🏍️
 
-Arquitetura API-led com eventos: React → Nginx → EAPI Web → System APIs, com um broker RabbitMQ (MQTT)
-entre o dispositivo OBD e dois microserviços. O desenho completo está em [`docs/`](docs/README.md).
+**A manutenção do teu carro e da tua mota, sempre em dia.**
 
-> **Estado:** o projeto está em desenvolvimento. Contas, veículos, prazos, manutenções e despesas já
-> funcionam. Os alertas por km funcionam de ponta a ponta: o simulador OBD envia a quilometragem, os dois
-> microserviços criam o alerta e o browser recebe-o em tempo real. Faltam os alertas por data (tarefa diária),
-> as inspeções e o TLS do broker.
+Regista os teus veículos, acompanha manutenções, prazos e custos, e recebe um alerta no momento
+em que uma peça precisa de atenção, com a quilometragem a chegar diretamente do veículo.
 
-## Arrancar com Docker
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-MQTT-FF6600?logo=rabbitmq&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Estado](https://img.shields.io/badge/estado-em%20desenvolvimento-yellow)
 
-### Requisitos
+</div>
 
-- Git
-- Docker com o Docker Compose v2 (`docker compose`, sem hífen). No Windows e no macOS: Docker Desktop.
-  Testado em Linux com Docker 29.1 e Compose 2.40.
-- Portas livres: 80 (pode mudar-se, ver abaixo), 5432, 1883, 15672 e 8080 a 8085.
+---
 
-Não é preciso instalar PHP, Composer, Node nem PostgreSQL: correm dentro dos contentores.
+## Sobre
 
-### Primeiro arranque
+Quem tem um carro ou uma mota sabe como é fácil esquecer a troca do óleo, o fim do seguro ou o
+pagamento do IUC. O CarMotoCare junta tudo num só sítio: cada utilizador tem a sua garagem, e a
+aplicação sabe quando cada peça foi trocada e de quantos em quantos quilómetros deve voltar a ser.
 
-Todos os comandos correm na pasta raiz do projeto.
+Um dispositivo OBD ligado ao veículo envia a quilometragem pela rede. Quando uma peça se aproxima
+do fim do intervalo de manutenção, o alerta aparece no browser na hora, sem recarregar a página.
 
-1. Obter o código:
+## Funcionalidades
 
-   ```bash
-   git clone <url-do-repositório> carmotocare
-   cd carmotocare
-   ```
+- 👤 **Contas**: registo e início de sessão com tokens JWT.
+- 🚘 **Garagem**: carros e motos, cada um com as suas peças e intervalos de manutenção.
+- 🔧 **Manutenções**: histórico de intervenções, com as peças trocadas e a quilometragem.
+- 📅 **Prazos legais**: IUC, seguro e outros prazos de cada veículo.
+- 💶 **Custos**: despesas por veículo e por categoria.
+- 📡 **Monitorização OBD**: a quilometragem chega do dispositivo por MQTT e é validada antes de ser
+  guardada.
+- 🔔 **Alertas em tempo real**: quando uma peça se aproxima do limite, o aviso aparece no sino
+  da aplicação através de WebSocket.
+- 🗺️ **Oficinas**: pesquisa de oficinas próximas com dados do OpenStreetMap.
 
-2. Criar o ficheiro de configuração:
 
-   ```bash
-   cp .env.example .env
-   ```
 
-3. Gerar o segredo dos tokens de sessão:
+## Como funciona
 
-   ```bash
-   openssl rand -hex 32
-   ```
+O sistema segue uma arquitetura **API-led com eventos**. O browser fala apenas com a Experience API;
+as System APIs guardam os dados; e dois microserviços reagem às leituras do dispositivo OBD através
+de um broker MQTT.
 
-   Copiar o resultado para a linha `JWT_SECRET=` do `.env`. **Sem isto o login não funciona.**
-   No Windows, o `openssl` está disponível no Git Bash.
+```mermaid
+flowchart LR
+    subgraph Cliente
+        B[Browser<br/>React]
+    end
+    subgraph Veículo
+        OBD[Dispositivo OBD]
+    end
 
-4. No mesmo `.env`, escolher as palavras-passe `POSTGRES_PASSWORD` e `RABBITMQ_DEFAULT_PASS`
-   **antes** do primeiro arranque. Se a porta 80 estiver ocupada, mudar `HTTP_PORT` (por exemplo `8000`).
-   As palavras-passe dos utilizadores MQTT (ver [Broker MQTT](#broker-mqtt)) e o `REVERB_APP_SECRET` (ver
-   [Alertas em tempo real](#alertas-em-tempo-real)) podem ficar com os valores de exemplo em desenvolvimento.
+    B -- HTTP / WebSocket --> N[Nginx]
+    N --> E[EAPI Web]
+    N --> R[Reverb<br/>WebSocket]
 
-5. Construir e arrancar:
+    E --> SU[SAPI Utilizadores]
+    E --> SV[SAPI Veículos]
+    E --> SW[SAPI Oficinas]
+    SU --> DB[(PostgreSQL)]
+    SV --> DB
 
-   ```bash
-   docker compose up -d --build
-   ```
-
-   No primeiro arranque cada serviço instala as suas dependências e as SAPIs criam as tabelas. Pode
-   demorar vários minutos. Acompanhar com `docker compose logs -f` (sair com `Ctrl+C`).
-
-### Confirmar que funciona
-
-```bash
-docker compose ps
+    OBD -- MQTT --> MQ{{RabbitMQ}}
+    MQ --> MO[ms-obd<br/>valida leituras]
+    MO --> SV
+    MO -- estado do veículo --> MQ
+    MQ --> MA[ms-alerts<br/>cria alertas]
+    MA --> SV
+    MA -- alerta criado --> MQ
+    MQ --> E
+    E --> R
 ```
 
-Todos os serviços devem aparecer como `Up`. O `rabbitmq-init` não aparece na lista porque só cria os
-utilizadores do broker e termina (`docker compose ps -a` mostra-o como `Exited (0)`). Depois:
+O fluxo de um alerta: o OBD envia a quilometragem → o **ms-obd** valida-a e atualiza o veículo →
+o **ms-alerts** verifica as peças e cria o alerta → a **EAPI** recebe o evento e entrega-o ao
+**Reverb** → o browser do dono do veículo mostra-o no sino.
 
-| Endereço | O que é |
+## Tecnologias
+
+| Camada | Tecnologia |
 |---|---|
-| http://localhost | Site (com `HTTP_PORT=8000`: http://localhost:8000) |
-| http://localhost/api/health | EAPI Web através do Nginx: responde `{"status":"UP"}` |
-| http://localhost:15672 | Consola do RabbitMQ (utilizador e palavra-passe do `.env`) |
+| Frontend | React 19 · Vite · Laravel Echo |
+| Backend | Laravel 13 (PHP 8.3) · Laravel Reverb |
+| Dados | PostgreSQL 17 |
+| Mensagens | RabbitMQ 4 com MQTT |
+| Infraestrutura | Docker Compose · Nginx |
+| Contratos | OpenAPI 3.0.3 · contrato MQTT |
 
-Para experimentar, criar uma conta no site em «Criar conta», ou carregar os
-[dados de demonstração](#dados-de-demonstração).
+## Início rápido
 
-Cada serviço também responde em `/health` só no próprio computador:
+É preciso ter apenas o **Git** e o **Docker** (com o Compose v2). PHP, Node e PostgreSQL correm dentro
+dos contentores.
 
-| Serviço | Porta |
-|---|---|
-| `eapi-web` | 8080 |
-| `sapi-vehicles` | 8081 |
-| `sapi-users` | 8082 |
-| `sapi-workshops` | 8083 |
-| `ms-obd` | 8084 |
-| `ms-alerts` | 8085 |
+```bash
+git clone https://github.com/RafaelMedeiros43/CarMotoCare.git
+cd CarMotoCare
+cp .env.example .env
+```
 
-A base de dados está em `localhost:5432`.
-
-## Dia a dia
-
-| Quero... | Comando |
-|---|---|
-| Ligar | `docker compose up -d` |
-| Desligar (mantém os dados) | `docker compose stop` |
-| Ver o estado | `docker compose ps` |
-| Ver os registos de um serviço | `docker compose logs -f eapi-web` |
-| Reiniciar um serviço | `docker compose restart eapi-web` |
-
-As alterações ao código PHP têm efeito imediato. Nos outros casos:
-
-| O que mudou | O que fazer |
-|---|---|
-| Frontend (`frontend/`) | `docker compose up -d --build nginx` |
-| `backend/Dockerfile` ou `docker-entrypoint.sh` | `docker compose up -d --build` |
-| `.env` da raiz | `docker compose up -d` |
-| `.env` de um serviço | `docker compose restart <serviço>` |
-| `composer.json` ou `composer.lock` | `docker compose exec <serviço> composer install` |
-| Migrações novas | `docker compose restart sapi-users sapi-vehicles` |
-
-### Depois de um `git pull`
+No `.env`, preencher o `JWT_SECRET` (por exemplo com `openssl rand -hex 32`) e escolher as
+palavras-passe da base de dados e do RabbitMQ. Depois:
 
 ```bash
 docker compose up -d --build
 ```
 
-Depois, conforme o que veio no `pull`:
+Abrir **http://localhost** e criar uma conta. O primeiro arranque pode demorar alguns minutos.
 
-- dependências novas: `composer install` no serviço (tabela acima). O arranque só instala dependências
-  quando a pasta `vendor/` está vazia;
-- migrações novas: reiniciar as SAPIs;
-- variáveis novas num `.env.example`: acrescentá-las à mão ao `.env` correspondente, que não é
-  substituído.
+> Instalação detalhada, testes, simulador OBD, reset da base e resolução de problemas:
+> **[Guia de desenvolvimento](docs/development.md)**.
 
-> **Utilizadores do broker:** um `.env` anterior a esta configuração não os tem. É preciso preencher as
-> variáveis `MQTT_*` e `OBD_*` do [`.env.example`](.env.example); sem isso o `rabbitmq-init` falha e o
-> `ms-obd-consumer` não arranca. Na primeira atualização o RabbitMQ também começa do zero (perde as filas e
-> os utilizadores criados à mão); os dados da aplicação não mudam.
+## Estado do projeto
 
-> **Alertas em tempo real:** um `.env` anterior não tem as variáveis `REVERB_*`. Acrescentá-las a partir do
-> [`.env.example`](.env.example), instalar as dependências novas da EAPI e reconstruir o Nginx (a chave vai
-> para o JavaScript do site):
->
-> ```bash
-> docker compose exec eapi-web composer install
-> docker compose up -d --build
-> ```
+- [x] Contas e autenticação
+- [x] Veículos, peças e manutenções
+- [x] Prazos legais e custos
+- [x] Pesquisa de oficinas
+- [x] Leituras OBD por MQTT (com simulador)
+- [x] Alertas por quilometragem em tempo real
+- [ ] Alertas por data (IUC, seguro, inspeção)
+- [ ] Inspeções
+- [ ] TLS no broker e HTTPS
 
-### Desenvolver o frontend com atualização automática
+## Documentação
 
-Opcional. Precisa de Node 22 no computador e do Docker ligado (o `/api` é reencaminhado para a porta 8080).
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Neste modo o ecrã de login tem o botão «Seguinte», que entra com **dados falsos**. Para testar a
-aplicação a sério, iniciar sessão com uma conta. Os alertas em tempo real não funcionam neste modo (o Reverb
-só é acessível através do Nginx): usar o site do Docker.
-
-## Broker MQTT
-
-Cada cliente entra no RabbitMQ com o seu utilizador e só pode usar os seus tópicos
-([contrato MQTT](docs/mqtt/mqtt-contract.md), secção 1). O anónimo é recusado, e o `admin` serve só para a
-consola. O serviço `rabbitmq-init` cria os utilizadores e as permissões em cada arranque, a partir do `.env`:
-
-| Variáveis | Utilizador |
+| Documento | Conteúdo |
 |---|---|
-| `MQTT_MS_OBD_USER` e `MQTT_MS_OBD_PASSWORD` | `ms-obd` |
-| `MQTT_MS_ALERTS_USER` e `MQTT_MS_ALERTS_PASSWORD` | `ms-alerts` |
-| `MQTT_EAPI_USER` e `MQTT_EAPI_PASSWORD` | `eapi` |
-| `MQTT_DEVICES` | um por dispositivo OBD: `deviceId:palavra-passe`, separados por vírgulas |
+| [Guia de desenvolvimento](docs/development.md) | Instalar, correr, testar e manter |
+| [Arquitetura](docs/architecture/architecture.md) | Serviços, responsabilidades e fluxos |
+| [Contratos da API](docs/api/) | OpenAPI de cada serviço e coleção Postman |
+| [Modelo de dados](docs/data/data-model.md) | Tabelas, regras de domínio e diagrama ER |
+| [Contrato MQTT](docs/mqtt/mqtt-contract.md) | Tópicos, mensagens e permissões do broker |
 
-Os nomes dos três serviços são fixos. As palavras-passe dos dispositivos não podem ter `,` nem `:`.
-
-- **Novo dispositivo ou palavra-passe nova:** mudar o `.env` e correr `docker compose up -d`. Emparelhar um
-  dispositivo na app não o cria no broker.
-- **Retirar um dispositivo** da `MQTT_DEVICES` não apaga o utilizador: apagá-lo com
-  `docker compose exec rabbitmq rabbitmqctl delete_user <deviceId>`.
-- **Verificar as permissões** (o `ms-obd` tem de ter arrancado pelo menos uma vez):
-
-  ```bash
-  docker compose run --rm rabbitmq-check
-  ```
-
-O TLS (porta 8883) ainda não está configurado: a porta 1883 só está aberta no próprio computador.
-
-## Alertas em tempo real
-
-Quando o `ms-alerts` cria um alerta, o browser recebe-o sem recarregar a página: aparece no sino da barra
-superior ([contrato MQTT](docs/mqtt/mqtt-contract.md), secção 5). Dois serviços tratam disto:
-
-| Serviço | O que faz |
-|---|---|
-| `eapi-alerts-listener` | ouve `app/alert/created` no broker (utilizador `eapi`) e entrega cada alerta ao Reverb |
-| `reverb` | servidor WebSocket (Laravel Reverb); o browser liga-se a ele pelo Nginx, em `/app` |
-
-Cada utilizador só recebe os seus alertas: o canal é privado, e a EAPI só autoriza o dono (com o JWT).
-
-As variáveis `REVERB_APP_ID`, `REVERB_APP_KEY` e `REVERB_APP_SECRET` do `.env` têm de ser iguais nos três
-serviços que as usam, e o compose trata disso. A chave é pública (vai para o JavaScript do site); mudá-la
-obriga a `docker compose up -d --build nginx`.
-
-## Testes
-
-Com os contentores ligados:
-
-```bash
-docker compose exec eapi-web php artisan test
-docker compose exec sapi-users php artisan test
-docker compose exec sapi-vehicles php artisan test
-docker compose exec sapi-workshops php artisan test
-docker compose exec ms-obd php artisan test
-docker compose exec ms-alerts php artisan test
-```
-
-Cada SAPI com base de dados tem uma base só para testes (`carmotocare_test_users` e
-`carmotocare_test_vehicles`), apagada e recriada a cada execução. A base de desenvolvimento nunca é usada:
-o `phpunit.xml` aponta para a base de testes e o `tests/TestCase.php` recusa correr noutra base. Usa-se
-PostgreSQL e não SQLite porque as migrações usam funcionalidades do PostgreSQL.
-
-As bases de testes são criadas quando o volume do PostgreSQL é criado. Num volume anterior a essa
-funcionalidade, criar uma vez à mão (trocar `carmotocare` se o `POSTGRES_USER` for outro):
-
-```bash
-docker compose exec postgres createdb -U carmotocare carmotocare_test_users
-docker compose exec postgres createdb -U carmotocare carmotocare_test_vehicles
-```
-
-Notas para quem escreve testes:
-
-- usar `use RefreshDatabase;` em cada classe de testes que mexa na base (ver os exemplos em
-  `tests/Feature/UserModelTest.php` e `tests/Feature/DatabaseRulesTest.php`);
-- nos testes da sapi-vehicles a tabela `users` existe (criada por `tests/database/migrations`), mas não há
-  modelo `User`: inserir com `DB::table('users')->insert(...)`;
-- cada teste corre numa transação que nunca é confirmada, por isso as FKs `DEFERRED` só são verificadas se o
-  teste fizer `DB::statement('SET CONSTRAINTS ALL IMMEDIATE')`.
-
-## Base de dados
-
-### Dados de demonstração
-
-Correr **uma vez**, numa base ainda sem estes dados e por esta ordem (os veículos pertencem ao utilizador
-de demonstração):
-
-```bash
-docker compose exec sapi-users php artisan db:seed
-docker compose exec sapi-vehicles php artisan db:seed
-```
-
-Conta criada: `demo@carmotocare.pt` com a palavra-passe `demo1234`. Só para desenvolvimento: não carregar
-numa instalação exposta na Internet.
-
-### Reset
-
-A sapi-users e a sapi-vehicles partilham a mesma base e o mesmo schema (`public`), e `vehicles.user_id` tem
-chave estrangeira para `users` ([modelo de dados](docs/data/data-model.md), D3). Por isso **não se usa
-`php artisan migrate:fresh`**: corrido numa SAPI, apagava também as tabelas da outra.
-
-> **Atenção:** os comandos seguintes apagam todos os dados da base de desenvolvimento.
-
-Correr um de cada vez (trocar `carmotocare` se o `POSTGRES_USER` ou o `POSTGRES_DB` forem outros):
-
-```bash
-docker compose exec postgres psql -U carmotocare -d carmotocare -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
-```
-
-Recriar a tabela `users` e esperar que a SAPI esteja pronta:
-
-```bash
-docker compose restart sapi-users
-docker compose up -d --wait sapi-users
-```
-
-Recriar as tabelas dos veículos:
-
-```bash
-docker compose restart sapi-vehicles
-```
-
-`migrate:rollback` segue a ordem inversa: primeiro na sapi-vehicles, depois na sapi-users. Ao contrário, o
-rollback da sapi-users para com um erro, porque `users` não pode ser apagada enquanto `vehicles` existir.
-
-Para apagar **tudo** (base de dados, RabbitMQ e dependências instaladas) e voltar ao primeiro arranque:
-
-```bash
-docker compose down -v
-docker compose up -d --build
-```
-
-## Partilhar a aplicação (Cloudflare Tunnel)
-
-Opcional. Cria um endereço público temporário para a aplicação que está no teu computador, útil para a
-mostrar a alguém ou abrir no telemóvel.
-
-1. Instalar o `cloudflared`
-   ([instruções](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)).
-2. Com a aplicação ligada, correr (usar a porta definida em `HTTP_PORT`):
-
-   ```bash
-   cloudflared tunnel --url http://localhost:80
-   ```
-
-3. Abrir o endereço `https://....trycloudflare.com` que aparece no terminal. Desligar com `Ctrl+C`.
-
-> **Atenção:** quem tiver o endereço consegue aceder, e a aplicação está em modo de desenvolvimento.
-> Ligar o túnel só quando for preciso. O endereço muda sempre que o `cloudflared` é reiniciado. O
-> instalador descarregado não deve ir para o repositório.
-
-## Problemas frequentes
-
-| Sintoma | Causa provável | Solução |
-|---|---|---|
-| O login dá erro | `JWT_SECRET` vazio ou com menos de 32 caracteres | Preencher no `.env` da raiz e correr `docker compose up -d` |
-| O PostgreSQL não arranca | Não existe `.env` na raiz ou a palavra-passe está vazia | Fazer os passos 2 a 4 do primeiro arranque |
-| `port is already allocated` | Outra aplicação usa a porta | Para o site, mudar `HTTP_PORT`; para as outras, fechar essa aplicação |
-| `sapi-users is unhealthy` no primeiro arranque | A instalação das dependências demorou mais do que o tempo de espera | Esperar um pouco e repetir `docker compose up -d` |
-| O site abre mas o `/api` dá 502 | A EAPI ainda está a arrancar, ou o Nginx ficou com o endereço antigo dela | Ver `docker compose logs eapi-web`; depois `docker compose restart nginx` |
-| `Class ... not found` depois de um `pull` | Dependências novas por instalar | `docker compose exec <serviço> composer install` |
-| Mudei a palavra-passe da base e deixou de ligar | O volume foi criado com a antiga | Repor a antiga, ou `docker compose down -v` (apaga os dados) |
-| Os testes dizem que a base de testes não existe | Volume antigo | Criar as bases (ver [Testes](#testes)) |
-| No Linux não consigo editar o `.env` de um serviço | Os contentores correm como `root` | `sudo chown -R "$(id -u):$(id -g)" backend` |
-| O simulador OBD não arranca com o `docker compose up` | Está no perfil `simulator`, fora do arranque normal | `docker compose --profile simulator up obd-simulator` (ver [`obd-simulator/README.md`](obd-simulator/README.md)) |
-| `service "rabbitmq-init" didn't complete successfully` | Falta ou está errada uma variável `MQTT_*` no `.env` | Ver `docker compose logs rabbitmq-init`, corrigir e repetir `docker compose up -d` |
-| O simulador é recusado pelo broker | O `OBD_DEVICE_ID` não está na `MQTT_DEVICES` ou a palavra-passe é diferente | Acertar o `.env` e correr `docker compose up -d` |
-| Os alertas novos só aparecem ao recarregar a página | Faltam as `REVERB_*` no `.env`, o Nginx foi construído com outra chave, ou o `reverb`/`eapi-alerts-listener` está em baixo | Ver `docker compose logs reverb eapi-alerts-listener`; depois `docker compose up -d --build nginx` |
-| O ms-obd descarta as leituras do simulador (V5) | `SPEED_FACTOR` alto para o limite de velocidade do ms-obd | Subir `MAX_SPEED_KMH` em `backend/ms-obd/.env` e reiniciar o `ms-obd-consumer` (ver [`obd-simulator/README.md`](obd-simulator/README.md)) |
-
-## Estrutura
-
-```
-carmotocare/
-├── docs/            desenho da fase 2 (contratos OpenAPI, arquitetura, modelo de dados, MQTT)
-├── infra/           configuração do Nginx, RabbitMQ e PostgreSQL
-├── backend/
-│   ├── eapi-web/        Experience API: REST + JWT + WebSocket (a única exposta)
-│   ├── sapi-users/      contas e autenticação
-│   ├── sapi-vehicles/   veículos, peças, prazos, manutenções, inspeções, alertas, OBD
-│   ├── sapi-workshops/  pesquisa de oficinas (Overpass / OpenStreetMap)
-│   ├── ms-obd/          valida leituras do OBD e atualiza a quilometragem
-│   └── ms-alerts/       cria alertas por km e por data
-├── frontend/        React + Vite
-└── obd-simulator/   simulador do dispositivo OBD
-```
-
-## Correspondência relatório ↔ código
+<details>
+<summary><b>Correspondência relatório ↔ código</b></summary>
 
 | No relatório | No código |
 |---|---|
@@ -356,28 +151,8 @@ carmotocare/
 | Microserviço Manutenção e Alertas | `backend/ms-alerts` |
 | Dispositivo OBD Simulado | `obd-simulator` |
 
-## Tecnologias
+</details>
 
-Laravel (PHP 8.3+) · React com Vite (JavaScript) · PostgreSQL · RabbitMQ com MQTT ·
-Laravel Reverb (WebSocket) · Nginx · OpenAPI 3.0.3
+## Equipa
 
-## Convenções
-
-- Código em inglês; textos da interface em português. Os nomes seguem os contratos em `docs/api/`.
-- Em cada serviço Laravel: Controller → Request (validação) → Service (regras) → Model ou Client →
-  Resource (JSON). Nada de lógica nos controllers.
-- Erros no formato RFC 7807 (`Problem`), como nos contratos.
-- Configuração só em `.env`; nunca fazer commit de palavras-passe.
-- Se uma alteração mudar um contrato, o modelo de dados ou um tópico, atualiza o ficheiro em `docs/`
-  no mesmo pull request.
-
-## Regras de Git
-
-- A `main` está protegida: tudo entra por pull request, revisto por outro membro.
-- Uma branch por tarefa: `feature/<serviço>-<descrição>` (ex.: `feature/sapi-vehicles-crud`),
-  `fix/<descrição>`, `docs/<descrição>`.
-- Commits curtos com prefixo: `feat:`, `fix:`, `docs:`, `chore:`, `test:`.
-
-## Grupo
-
-Grupo 2 · Engenharia de Software 2026/2027
+Desenvolvido pelo **Grupo 2** para a cadeira de **Engenharia de Software**, ano letivo 2026/2027.
