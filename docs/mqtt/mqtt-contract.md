@@ -40,13 +40,15 @@ Emparelhar um dispositivo na app não cria o utilizador no broker: o dispositivo
 |--------------------------|------------------------------|------------------------------------|-----|----------------------|
 | obd/telemetry/{deviceId} | Dispositivo OBD (simulador)  | Microserviço OBD                   | 1   | persistente          |
 | app/vehicle/state        | Microserviço OBD             | Microserviço Manutenção e Alertas  | 1   | persistente          |
-| app/alert/created        | Microserviço Manutenção e Al.| EAPI Web (todas as instâncias)     | 1   | temporária           |
+| app/alert/created        | Microserviço Manutenção e Al.| EAPI Web (um só ouvinte)           | 1   | temporária           |
 
 - QoS 1 = entregue pelo menos uma vez; repetições são inofensivas (km nunca desce e POST /alerts dá 409).
 - Sessão persistente (clean session = false): se o microserviço estiver em baixo, o broker guarda as mensagens.
 - A EAPI usa sessão temporária: um alerta perdido com a EAPI em baixo continua visível em GET /alerts.
-- Fase 3: uma instância de cada microserviço (duas instâncias leriam a mesma mensagem duas vezes). A EAPI pode
-  ter várias instâncias: todas recebem todos os alertas e cada uma envia aos utilizadores ligados a ela.
+- Fase 3: uma instância de cada microserviço (duas instâncias leriam a mesma mensagem duas vezes). O mesmo vale
+  para o ouvinte de app/alert/created da EAPI (processo eapi-alerts-listener): as ligações WebSocket dos browsers
+  estão no Reverb, que é central; com dois ouvintes, cada alerta seria enviado duas vezes. A API REST da EAPI
+  pode ter várias instâncias, porque não ouve o broker.
 - Nenhuma mensagem é retida (retain = false).
 
 == 3. obd/telemetry/{deviceId} ==
@@ -134,7 +136,23 @@ Publicado depois de cada POST /alerts com sucesso (201), tanto por km como pela 
 - userId é obrigatório: a EAPI usa-o para escolher o canal do WebSocket (canal privado users.{userId} no
   Laravel Reverb). Por isso a SAPI Veículos v8 passou a devolver userId no Alert (o microserviço não precisa
   de outro pedido para os alertas por data).
-- A EAPI não guarda nada: reencaminha o payload para o browser, que atualiza a lista e o contador.
+- A EAPI não guarda nada: reencaminha o alerta para o browser, que atualiza a lista e o contador.
+
+Lado da EAPI Web (comando alerts:listen, serviço eapi-alerts-listener):
+- Liga-se como utilizador eapi, com client id a começar por "eapi" (ex.: eapi-alerts-listener), sessão
+  temporária (clean session = true) e QoS 1 em app/alert/created.
+- Validação (o que não cumprir é descartado e registado em log; não há resposta a ninguém):
+    A1  JSON objeto válido.
+    A2  alertId e userId são UUID.
+  Os restantes campos já foram construídos pelo ms-alerts a partir da resposta da SAPI: a EAPI não os revalida.
+- Envio ao browser (Laravel Reverb): canal privado users.{userId}; nome do evento alert.created; corpo = o alerta
+  na mesma forma do GET /alerts (Alert do eapi-web.yaml): alertId passa a id, e a EAPI acrescenta
+  status = "ABERTO" e closedAt = null; os restantes campos seguem como estão (userId não vai ao browser).
+- Falhas: se o Reverb estiver em baixo ou recusar o envio, fica em log e o processo continua. Não há repetição:
+  o alerta continua visível no GET /alerts.
+- O evento mostra o alerta como estava quando foi criado. Se for fechado depois (ex.: ao registar a manutenção),
+  o browser só o descobre ao voltar a pedir o GET /alerts.
+- Como o browser se liga: ver a descrição do eapi-web.yaml (autorização em POST /broadcasting/auth).
 
 == 6. Tarefa diária (Microserviço Manutenção e Alertas, sem tópico de entrada) ==
 Laravel scheduler, uma vez por dia (ex.: 08:00):

@@ -6,6 +6,10 @@ RUN npm ci
 COPY frontend/ ./
 ARG VITE_API_URL=/api
 ENV VITE_API_URL=$VITE_API_URL
+# Chave pública do Reverb (alertas em tempo real). O Vite só a mete no JavaScript neste passo: mudar a chave
+# obriga a reconstruir a imagem (docker compose up -d --build nginx).
+ARG VITE_REVERB_APP_KEY
+ENV VITE_REVERB_APP_KEY=$VITE_REVERB_APP_KEY
 RUN npm run build
 
 # 2.º passo: Nginx com o site construído e a configuração do proxy
