@@ -10,8 +10,9 @@ Arquitetura API-led com eventos: React → Nginx → EAPI Web → System APIs, c
 entre o dispositivo OBD e dois microserviços. O desenho completo está em [`docs/`](docs/README.md).
 
 > **Estado:** o projeto está em desenvolvimento. Contas, veículos, prazos, manutenções e despesas já
-> funcionam. O simulador OBD já envia leituras para o broker; os microserviços e os alertas em tempo real
-> ainda não.
+> funcionam. Os alertas por km funcionam de ponta a ponta: o simulador OBD envia a quilometragem, os dois
+> microserviços criam o alerta e o browser recebe-o em tempo real. Faltam os alertas por data (tarefa diária),
+> as inspeções e o TLS do broker.
 
 ## Arrancar com Docker
 
@@ -52,8 +53,8 @@ Todos os comandos correm na pasta raiz do projeto.
 
 4. No mesmo `.env`, escolher as palavras-passe `POSTGRES_PASSWORD` e `RABBITMQ_DEFAULT_PASS`
    **antes** do primeiro arranque. Se a porta 80 estiver ocupada, mudar `HTTP_PORT` (por exemplo `8000`).
-   As palavras-passe dos utilizadores MQTT (ver [Broker MQTT](#broker-mqtt)) podem ficar com os valores de
-   exemplo em desenvolvimento.
+   As palavras-passe dos utilizadores MQTT (ver [Broker MQTT](#broker-mqtt)) e o `REVERB_APP_SECRET` (ver
+   [Alertas em tempo real](#alertas-em-tempo-real)) podem ficar com os valores de exemplo em desenvolvimento.
 
 5. Construir e arrancar:
 
@@ -135,6 +136,15 @@ Depois, conforme o que veio no `pull`:
 > `ms-obd-consumer` não arranca. Na primeira atualização o RabbitMQ também começa do zero (perde as filas e
 > os utilizadores criados à mão); os dados da aplicação não mudam.
 
+> **Alertas em tempo real:** um `.env` anterior não tem as variáveis `REVERB_*`. Acrescentá-las a partir do
+> [`.env.example`](.env.example), instalar as dependências novas da EAPI e reconstruir o Nginx (a chave vai
+> para o JavaScript do site):
+>
+> ```bash
+> docker compose exec eapi-web composer install
+> docker compose up -d --build
+> ```
+
 ### Desenvolver o frontend com atualização automática
 
 Opcional. Precisa de Node 22 no computador e do Docker ligado (o `/api` é reencaminhado para a porta 8080).
@@ -146,7 +156,8 @@ npm run dev
 ```
 
 Neste modo o ecrã de login tem o botão «Seguinte», que entra com **dados falsos**. Para testar a
-aplicação a sério, iniciar sessão com uma conta.
+aplicação a sério, iniciar sessão com uma conta. Os alertas em tempo real não funcionam neste modo (o Reverb
+só é acessível através do Nginx): usar o site do Docker.
 
 ## Broker MQTT
 
@@ -174,6 +185,22 @@ Os nomes dos três serviços são fixos. As palavras-passe dos dispositivos não
   ```
 
 O TLS (porta 8883) ainda não está configurado: a porta 1883 só está aberta no próprio computador.
+
+## Alertas em tempo real
+
+Quando o `ms-alerts` cria um alerta, o browser recebe-o sem recarregar a página: aparece no sino da barra
+superior ([contrato MQTT](docs/mqtt/mqtt-contract.md), secção 5). Dois serviços tratam disto:
+
+| Serviço | O que faz |
+|---|---|
+| `eapi-alerts-listener` | ouve `app/alert/created` no broker (utilizador `eapi`) e entrega cada alerta ao Reverb |
+| `reverb` | servidor WebSocket (Laravel Reverb); o browser liga-se a ele pelo Nginx, em `/app` |
+
+Cada utilizador só recebe os seus alertas: o canal é privado, e a EAPI só autoriza o dono (com o JWT).
+
+As variáveis `REVERB_APP_ID`, `REVERB_APP_KEY` e `REVERB_APP_SECRET` do `.env` têm de ser iguais nos três
+serviços que as usam, e o compose trata disso. A chave é pública (vai para o JavaScript do site); mudá-la
+obriga a `docker compose up -d --build nginx`.
 
 ## Testes
 
@@ -297,6 +324,7 @@ mostrar a alguém ou abrir no telemóvel.
 | O simulador OBD não arranca com o `docker compose up` | Está no perfil `simulator`, fora do arranque normal | `docker compose --profile simulator up obd-simulator` (ver [`obd-simulator/README.md`](obd-simulator/README.md)) |
 | `service "rabbitmq-init" didn't complete successfully` | Falta ou está errada uma variável `MQTT_*` no `.env` | Ver `docker compose logs rabbitmq-init`, corrigir e repetir `docker compose up -d` |
 | O simulador é recusado pelo broker | O `OBD_DEVICE_ID` não está na `MQTT_DEVICES` ou a palavra-passe é diferente | Acertar o `.env` e correr `docker compose up -d` |
+| Os alertas novos só aparecem ao recarregar a página | Faltam as `REVERB_*` no `.env`, o Nginx foi construído com outra chave, ou o `reverb`/`eapi-alerts-listener` está em baixo | Ver `docker compose logs reverb eapi-alerts-listener`; depois `docker compose up -d --build nginx` |
 | O ms-obd descarta as leituras do simulador (V5) | `SPEED_FACTOR` alto para o limite de velocidade do ms-obd | Subir `MAX_SPEED_KMH` em `backend/ms-obd/.env` e reiniciar o `ms-obd-consumer` (ver [`obd-simulator/README.md`](obd-simulator/README.md)) |
 
 ## Estrutura

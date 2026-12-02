@@ -125,6 +125,8 @@ services:
     build:
       context: .
       dockerfile: infra/nginx/Dockerfile
+      args:
+        VITE_REVERB_APP_KEY: ${REVERB_APP_KEY}   # pública: vai para o JavaScript do browser
     restart: unless-stopped
     depends_on:
       - eapi-web
