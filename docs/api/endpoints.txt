@@ -114,6 +114,8 @@ Método   Caminho                                 Funcionalidade
 GET      /health                                 Estado da API
 POST     /users                                  Criar conta
 POST     /authentications                        Verificar credenciais
+GET      /users                                  Listar contas (q, role, limit, offset; total em X-Total-Count). Usado pelos
+                                                 endpoints /admin da EAPI
 GET      /users/{userId}                         Ver conta
 PATCH    /users/{userId}                         Alterar nome, e-mail e palavra-passe (o e-mail é único; para
                                                  mudar e-mail ou palavra-passe, exige a palavra-passe atual)
@@ -123,4 +125,11 @@ SAPI Oficinas (2)
 Método   Caminho                                 Funcionalidade
 GET      /health                                 Estado da API
 GET      /workshops                              Pesquisar oficinas próximas (OpenStreetMap/Overpass)
-
+
+
+Administração (EAPI Web, só com JWT de administrador: claim role = ADMIN; 403 caso contrário)
+Método   Caminho                                 Funcionalidade
+GET      /admin/stats                            Totais da plataforma (utilizadores e administradores)
+GET      /admin/users                            Listar contas (q, role, limit, offset; total em X-Total-Count)
+GET      /admin/users/{userId}                   Ver uma conta
+GET      /admin/users/{userId}/vehicles          Listar os veículos de uma conta (type, limit, offset)

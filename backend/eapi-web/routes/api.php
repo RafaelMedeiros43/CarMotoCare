@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminController;
 use App\Http\Controllers\DeadlineController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\MaintenanceController;
@@ -49,5 +50,17 @@ Route::middleware('auth.jwt')->group(function () {
         Route::get('/vehicles/{vehicleId}/obd-device', [ObdDeviceController::class, 'show']);
         Route::delete('/vehicles/{vehicleId}/obd-device', [ObdDeviceController::class, 'destroy']);
         Route::get('/vehicles/{vehicleId}/obd-state', [ObdStateController::class, 'show']);
+    });
+});
+
+// Administrators only: a valid JWT whose "role" claim is ADMIN (403 otherwise). Read-only.
+Route::middleware(['auth.jwt', 'admin'])->prefix('admin')->group(function () {
+    Route::get('/stats', [AdminController::class, 'stats']);
+    Route::get('/users', [AdminController::class, 'users']);
+
+    // whereUuid: an id that is not a UUID is a 404 and never reaches the SAPIs.
+    Route::whereUuid('userId')->group(function () {
+        Route::get('/users/{userId}', [AdminController::class, 'user']);
+        Route::get('/users/{userId}/vehicles', [AdminController::class, 'userVehicles']);
     });
 });

@@ -57,6 +57,8 @@ CREATE TABLE users (
     name          VARCHAR(100) NOT NULL CHECK (length(name) > 0),
     email         VARCHAR(255) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,          -- bcrypt (Hash::make do Laravel)
+    role          VARCHAR(10) NOT NULL DEFAULT 'USER'
+                  CONSTRAINT users_role_valid CHECK (role IN ('USER', 'ADMIN')),   -- migration 2026_11_30_000001
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );

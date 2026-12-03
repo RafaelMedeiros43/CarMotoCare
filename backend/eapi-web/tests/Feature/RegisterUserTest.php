@@ -15,6 +15,7 @@ class RegisterUserTest extends TestCase
         'id' => '0b6f3a3e-6a3c-4d57-9c1b-2f1f0d6f7a11',
         'name' => 'Miguel Santos',
         'email' => 'miguel@carmotocare.pt',
+        'role' => 'USER',
         'createdAt' => '2026-11-06T10:48:00Z',
     ];
 

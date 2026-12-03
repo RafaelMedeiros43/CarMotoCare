@@ -10,22 +10,31 @@ use Throwable;
 
 /**
  * Issues and validates the access tokens (HS256) of POST /auth/tokens.
- * Claims: sub = user id, iat = issued at, exp = expiry.
+ * Claims: sub = user id, role = USER or ADMIN, iat = issued at, exp = expiry.
+ *
+ * The role is a copy of users.role taken when the token is issued, so a change of role only reaches
+ * a session when its token expires (JWT_TTL_SECONDS). Tokens issued before the "role" claim existed,
+ * or with any value other than ADMIN, are treated as USER.
  */
 class JwtService
 {
+    public const ROLE_USER = 'USER';
+
+    public const ROLE_ADMIN = 'ADMIN';
+
     private const ALGORITHM = 'HS256';
 
     /**
      * @return array{token: string, expiresIn: int}
      */
-    public function issue(string $userId): array
+    public function issue(string $userId, string $role = self::ROLE_USER): array
     {
         $ttl = (int) config('jwt.ttl');
         $now = time();
 
         $token = JWT::encode([
             'sub' => $userId,
+            'role' => $role === self::ROLE_ADMIN ? self::ROLE_ADMIN : self::ROLE_USER,
             'iat' => $now,
             'exp' => $now + $ttl,
         ], $this->secret(), self::ALGORITHM);
@@ -35,11 +44,23 @@ class JwtService
 
     /**
      * Validates the signature and expiry and returns the user id (claim "sub").
-     * The algorithm is fixed to HS256, so tokens with another algorithm (e.g. "none") are refused.
      *
      * @throws ProblemException 401 if the token is invalid or expired
      */
     public function userIdFrom(string $token): string
+    {
+        return $this->claimsFrom($token)['userId'];
+    }
+
+    /**
+     * Validates the signature and expiry and returns the user id (claim "sub") and the role (claim "role").
+     * The algorithm is fixed to HS256, so tokens with another algorithm (e.g. "none") are refused.
+     *
+     * @return array{userId: string, role: string}
+     *
+     * @throws ProblemException 401 if the token is invalid or expired
+     */
+    public function claimsFrom(string $token): array
     {
         $secret = $this->secret();
 
@@ -54,7 +75,10 @@ class JwtService
             throw $this->invalidToken();
         }
 
-        return $claims->sub;
+        return [
+            'userId' => $claims->sub,
+            'role' => ($claims->role ?? null) === self::ROLE_ADMIN ? self::ROLE_ADMIN : self::ROLE_USER,
+        ];
     }
 
     private function secret(): string

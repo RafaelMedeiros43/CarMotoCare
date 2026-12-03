@@ -32,6 +32,7 @@ class VerifyCredentialsTest extends TestCase
                 'userId' => $user->id,
                 'name' => 'Miguel Santos',
                 'email' => 'miguel@carmotocare.pt',
+                'role' => 'USER',
             ]);
 
         $this->assertStringNotContainsString('segredo123', $response->getContent());

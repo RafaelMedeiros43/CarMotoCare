@@ -183,6 +183,82 @@ services:
     ports:
       - "127.0.0.1:8085:8085"
 
+  # ---------- Observabilidade: Elasticsearch + Kibana (opcional) ----------
+  # Não arrancam com o "docker compose up" normal (perfil "elastic"). Arrancar com:
+  #   docker compose --profile elastic up -d
+  # Kibana: http://localhost:5601 (Discover > "CarMotoCare — dados a passar"). Ver elastic-bridge/README.md.
+  # Elasticsearch sem segurança e só em 127.0.0.1: serve para desenvolvimento. Antes de expor, ligar a segurança.
+  # No Linux, se o Elasticsearch não arrancar: sudo sysctl -w vm.max_map_count=262144
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION:-8.17.4}
+    profiles: ["elastic"]
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: ${ELASTIC_JAVA_OPTS:--Xms512m -Xmx512m}
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    ports:
+      - "127.0.0.1:9200:9200"
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health | grep -Eq '\"status\":\"(green|yellow)\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:${ELASTIC_VERSION:-8.17.4}
+    profiles: ["elastic"]
+    restart: unless-stopped
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      TELEMETRY_OPTIN: "false"
+    ports:
+      - "127.0.0.1:${KIBANA_PORT:-5601}:5601"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:5601/api/status | grep -Eq '\"level\" *: *\"available\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  # Ponte MQTT -> Elasticsearch: um só script Python (elastic-bridge/bridge.py). Ao arrancar cria o index template, o data view
+  # e a pesquisa guardada; depois subscreve os 3 tópicos do contrato MQTT e indexa cada mensagem.
+  # Só observa: não publica no broker nem fala com as APIs.
+  elastic-bridge:
+    image: python:3.13-slim
+    profiles: ["elastic"]
+    restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      kibana:
+        condition: service_healthy
+    working_dir: /app
+    command: ["sh", "-c", "pip install --quiet --no-cache-dir -r requirements.txt && exec python -u bridge.py"]
+    volumes:
+      - ./elastic-bridge:/app:ro
+    environment:
+      PIP_ROOT_USER_ACTION: ignore
+      PYTHONDONTWRITEBYTECODE: "1"
+      MQTT_HOST: rabbitmq
+      MQTT_PORT: 1883
+      MQTT_CLIENT_ID: elastic-bridge
+      MQTT_USERNAME: ${MQTT_ELASTIC_USER:-${RABBITMQ_DEFAULT_USER}}   # em produção: um utilizador só com permissão de leitura
+      MQTT_PASSWORD: ${MQTT_ELASTIC_PASSWORD:-${RABBITMQ_DEFAULT_PASS}}
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+      KIBANA_URL: http://kibana:5601
+      ELASTIC_INDEX: ${ELASTIC_INDEX:-carmotocare-events}
+
   # ---------- Dispositivo OBD simulado ----------
   # Usa o mesmo Dockerfile dos serviços Laravel (PHP + Composer), mas sem o entrypoint Laravel (não há artisan nem .env.example).
   # Não arranca com "docker compose up" (perfil "simulator"). Arrancar com:  docker compose --profile simulator up obd-simulator
@@ -219,3 +295,4 @@ volumes:
   ms_obd_vendor:
   ms_alerts_vendor:
   obd_simulator_vendor:
+  esdata:

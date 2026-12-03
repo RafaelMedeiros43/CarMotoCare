@@ -17,6 +17,7 @@ class SapiUsersClientTest extends TestCase
         'id' => '0b6f3a3e-6a3c-4d57-9c1b-2f1f0d6f7a11',
         'name' => 'Miguel Santos',
         'email' => 'miguel@carmotocare.pt',
+        'role' => 'USER',
         'createdAt' => '2026-11-06T10:48:00Z',
     ];
 
@@ -49,6 +50,24 @@ class SapiUsersClientTest extends TestCase
         Http::assertSent(fn (Request $r) => $r->method() === 'POST'
             && $r->url() === self::URL.'/users'
             && $r->data() === $data);
+    }
+
+    public function test_list_users_returns_the_users_and_the_total_from_the_header(): void
+    {
+        Http::fake([self::URL.'/users*' => Http::response([self::USER], 200, ['X-Total-Count' => '12'])]);
+
+        $result = (new SapiUsersClient)->listUsers(['q' => 'miguel', 'role' => 'USER', 'limit' => 1]);
+
+        $this->assertSame(['users' => [self::USER], 'total' => 12], $result);
+        Http::assertSent(fn (Request $r) => $r->method() === 'GET'
+            && $r['q'] === 'miguel' && $r['role'] === 'USER' && (string) $r['limit'] === '1');
+    }
+
+    public function test_list_users_total_falls_back_to_the_number_of_rows(): void
+    {
+        Http::fake([self::URL.'/users*' => Http::response([self::USER, self::USER])]);
+
+        $this->assertSame(2, (new SapiUsersClient)->listUsers()['total']);
     }
 
     public function test_verify_credentials_posts_email_and_password(): void

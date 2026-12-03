@@ -19,6 +19,7 @@ class AuthResultResource extends JsonResource
             'userId' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            'role' => $this->role,
         ];
     }
 }

@@ -29,7 +29,7 @@ class CreateUserTest extends TestCase
             ->assertJsonPath('name', 'Miguel Santos')
             ->assertJsonPath('email', 'miguel@carmotocare.pt');
 
-        $this->assertSame(['id', 'name', 'email', 'createdAt'], array_keys($response->json()));
+        $this->assertSame(['id', 'name', 'email', 'role', 'createdAt'], array_keys($response->json()));
         $this->assertTrue(Str::isUuid($response->json('id')));
         $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', $response->json('createdAt'));
 

@@ -11,7 +11,8 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Requires "Authorization: Bearer <jwt>". On success the user id from the token is available
  * as $request->attributes->get('userId'); it is the only source of the user id (never the body or URL),
- * and it is what the EAPI sends to the SAPIs as X-User-Id.
+ * and it is what the EAPI sends to the SAPIs as X-User-Id. The role claim is available as
+ * $request->attributes->get('role') (USER or ADMIN) and is checked by the "admin" middleware.
  */
 class AuthenticateJwt
 {
@@ -25,7 +26,10 @@ class AuthenticateJwt
             throw new ProblemException(401, 'Não autenticado', 'Token ausente ou inválido.');
         }
 
-        $request->attributes->set('userId', $this->jwt->userIdFrom($token));
+        $claims = $this->jwt->claimsFrom($token);
+
+        $request->attributes->set('userId', $claims['userId']);
+        $request->attributes->set('role', $claims['role']);
 
         return $next($request);
     }
