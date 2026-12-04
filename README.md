@@ -80,7 +80,9 @@ flowchart LR
 
 O fluxo de um alerta: o OBD envia a quilometragem → o **ms-obd** valida-a e atualiza o veículo →
 o **ms-alerts** verifica as peças e cria o alerta → a **EAPI** recebe o evento e entrega-o ao
-**Reverb** → o browser do dono do veículo mostra-o no sino.
+**Reverb** → o browser do dono do veículo mostra-o no sino. Uma vez por dia (às 08:00), o **ms-alerts**
+também cria os alertas por data (IUC, seguro, inspeção e peças com intervalo em meses), que chegam ao sino
+pelo mesmo caminho.
 
 ## Tecnologias
 
@@ -124,8 +126,8 @@ Abrir **http://localhost** e criar uma conta. O primeiro arranque pode demorar a
 - [x] Pesquisa de oficinas
 - [x] Leituras OBD por MQTT (com simulador)
 - [x] Alertas por quilometragem em tempo real
-- [ ] Alertas por data (IUC, seguro, inspeção)
-- [ ] Inspeções
+- [x] Alertas por data (IUC, seguro, inspeção)
+- [x] Inspeções
 - [ ] TLS no broker e HTTPS
 
 ## Documentação

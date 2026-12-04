@@ -32,7 +32,7 @@ final class VehicleStateService
             return;
         }
 
-        $threshold = (int) config('mqtt.km_threshold', 1000);
+        $threshold = (int) config('alerts.km_threshold', 1000);
 
         if ($state['nextAlertKm'] === null || $threshold < $state['nextAlertKm'] - $state['km']) {
             return;

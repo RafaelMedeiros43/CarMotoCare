@@ -28,16 +28,4 @@ return [
         'alert_created' => 'app/alert/created',
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Limites dos alertas
-    |--------------------------------------------------------------------------
-    | Um alerta por km cria-se quando nextAlertKm - km <= km_threshold (docs/mqtt/mqtt-contract.md, secção 4).
-    | A tarefa diária alerta os prazos e as peças com data até daqui a days_ahead dias (secção 6).
-    */
-
-    'km_threshold' => (int) env('ALERT_KM_THRESHOLD', 1000),
-
-    'days_ahead' => (int) env('ALERT_DAYS_AHEAD', 30),
-
 ];

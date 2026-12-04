@@ -158,7 +158,7 @@ Lado da EAPI Web (comando alerts:listen, serviço eapi-alerts-listener):
 Comando alerts:daily, corrido pelo Laravel scheduler (serviço ms-alerts-scheduler, schedule:work) uma vez por
 dia às ALERTS_DAILY_AT (08:00 por defeito) no fuso ALERTS_TIMEZONE (Atlantic/Azores por defeito), e também
 sempre que o serviço arranca, para não perder o dia em que o servidor esteve desligado. Pode correr-se à mão:
-  docker compose exec ms-alerts php artisan alerts:daily
+  docker compose exec ms-alerts-scheduler php artisan alerts:daily
 N = ALERT_DAYS_AHEAD (30 por defeito); "hoje" é a data UTC do ms-alerts.
 
   1. Prazos: GET /deadlines?dueBefore={hoje + N dias}

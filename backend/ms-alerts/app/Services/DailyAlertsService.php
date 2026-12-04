@@ -31,7 +31,7 @@ final class DailyAlertsService
     public function run(): array
     {
         $this->counts = [AlertPublisher::CREATED => 0, AlertPublisher::EXISTING => 0, AlertPublisher::FAILED => 0];
-        $days = (int) config('mqtt.days_ahead', 30);
+        $days = (int) config('alerts.days_ahead', 30);
 
         // 1. Prazos (IUC, seguro, inspeção) até hoje + N dias. "Hoje" é a data UTC (config/app.php).
         $this->block(
@@ -50,7 +50,7 @@ final class DailyAlertsService
         // 3. Peças por km de todos os veículos: os parados não publicam estados.
         $this->block(
             'as peças por km',
-            fn (): array => $this->vehicles->partsNeedingKmAlert(null, (int) config('mqtt.km_threshold', 1000)),
+            fn (): array => $this->vehicles->partsNeedingKmAlert(null, (int) config('alerts.km_threshold', 1000)),
             fn (array $part): string => $this->alerts->partByKm($part['vehicleId'], $part['id'], $part['name'], $part['nextKm']),
         );
 

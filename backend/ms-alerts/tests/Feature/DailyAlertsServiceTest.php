@@ -53,8 +53,8 @@ final class DailyAlertsServiceTest extends TestCase
 
         config([
             'services.sapi_vehicles.url' => self::BASE_URL,
-            'mqtt.km_threshold' => 1000,
-            'mqtt.days_ahead' => 30,
+            'alerts.km_threshold' => 1000,
+            'alerts.days_ahead' => 30,
         ]);
 
         $this->publisher = new FakeMqttPublisher;
@@ -68,7 +68,7 @@ final class DailyAlertsServiceTest extends TestCase
     public function test_asks_the_sapi_with_the_configured_windows(): void
     {
         // Valores diferentes de 30 e 1000, para apanhar números escritos no código.
-        config(['mqtt.days_ahead' => 20, 'mqtt.km_threshold' => 800]);
+        config(['alerts.days_ahead' => 20, 'alerts.km_threshold' => 800]);
         $this->fakeSapi();
 
         $this->service->run();
