@@ -87,6 +87,17 @@ class SapiVehiclesClient
     }
 
     /**
+     * PATCH /vehicles/{vehicleId}/deadlines/{deadlineId}: pays the deadline (409 if it is already paid).
+     *
+     * @param  array{amount: int|float|string, paidAt: string, validUntil: string, description?: ?string}  $data
+     * @return array{deadline: array<string, mixed>, nextDeadline: array<string, mixed>, closedAlertIds: array<int, string>}
+     */
+    public function payDeadline(string $userId, string $vehicleId, string $deadlineId, array $data): array
+    {
+        return $this->send($userId, fn (PendingRequest $http) => $http->patch($this->vehiclePath($vehicleId).'/deadlines/'.$deadlineId, $data))->json() ?? [];
+    }
+
+    /**
      * POST /vehicles/{vehicleId}/deadlines (409 if the type already has a pending deadline)
      *
      * @param  array{type: string, dueDate: string}  $data
@@ -137,6 +148,37 @@ class SapiVehiclesClient
     public function updateMaintenance(string $userId, string $vehicleId, string $maintenanceId, array $data): array
     {
         return $this->send($userId, fn (PendingRequest $http) => $http->patch($this->maintenancePath($vehicleId, $maintenanceId), $data))->json() ?? [];
+    }
+
+    /**
+     * GET /vehicles/{vehicleId}/inspections
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function listInspections(string $userId, string $vehicleId): array
+    {
+        return $this->send($userId, fn (PendingRequest $http) => $http->get($this->vehiclePath($vehicleId).'/inspections'))->json() ?? [];
+    }
+
+    /**
+     * POST /vehicles/{vehicleId}/inspections (the SAPI computes the validity, closes the deadline and its alert)
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed> the inspection plus nextDeadline and closedAlertIds
+     */
+    public function createInspection(string $userId, string $vehicleId, array $data): array
+    {
+        return $this->send($userId, fn (PendingRequest $http) => $http->post($this->vehiclePath($vehicleId).'/inspections', $data))->json() ?? [];
+    }
+
+    /**
+     * GET /vehicles/{vehicleId}/inspections/{inspectionId}
+     *
+     * @return array<string, mixed>
+     */
+    public function getInspection(string $userId, string $vehicleId, string $inspectionId): array
+    {
+        return $this->send($userId, fn (PendingRequest $http) => $http->get($this->vehiclePath($vehicleId).'/inspections/'.rawurlencode($inspectionId)))->json() ?? [];
     }
 
     /**

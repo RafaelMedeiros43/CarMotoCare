@@ -88,7 +88,7 @@ export function searchWorkshops({ lat, lon, radiusKm, type, q }) {
 
 // Custos 
 // GET /vehicles/{id}/inspections => Inspection[] { id, vehicleId, date, result 'APROVADA'|'REPROVADA', amount, km, validUntil, deficiencies[] }
-// (Rota ainda não existe na EAPI Web; os custos de inspeção já vêm em GET /expenses com category INSPECAO)
+// (os custos de inspeção também vêm em GET /expenses com category INSPECAO)
 export const listInspections = (vehicleId) => request(`/vehicles/${vehicleId}/inspections`)
 
 // GET /vehicles/{id}/inspections/{inspectionId} => Inspection (resultado, validade, valor pago e deficiências)
@@ -100,5 +100,5 @@ export const getInspection = (vehicleId, inspectionId) => request(`/vehicles/${v
 export const createInspection = (vehicleId, data) => request(`/vehicles/${vehicleId}/inspections`, { method: 'POST', body: data })
 
 // POST /vehicles/{id}/expenses (pagar IUC ou seguro) => 201 Expense.
-// Corpo (ExpenseCreate): { category: 'IUC'|'SEGURO', date, amount (> 0), description?, validUntil } (rota ainda não existe na EAPI Web)
+// Corpo (ExpenseCreate): { category: 'IUC'|'SEGURO', date, amount (> 0), description?, validUntil }
 export const payExpense = (vehicleId, data) => request(`/vehicles/${vehicleId}/expenses`, { method: 'POST', body: data })

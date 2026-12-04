@@ -11,7 +11,7 @@ import './inspection.css'
 
 // Figma: "27 Inspeção", "27b Inspeção — Yamaha MT-07" (+ seletor de veículo aberto)
 // Dados: GET /vehicles/{id}/inspections (resultado, valor, km, validade e deficiências). A validade vem da última inspeção aprovada
-// A rota ainda não existe na EAPI Web: nesse caso (404/501) mostra-se um aviso em vez do histórico
+// Se o servidor não tiver a rota (404/405/501), mostra-se um aviso em vez do histórico
 
 export default function Inspection() {
   const { vehicles, loading: garageLoading, selected, selectVehicle } = useOutletContext()

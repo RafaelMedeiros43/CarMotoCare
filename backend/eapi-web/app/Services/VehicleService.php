@@ -102,6 +102,41 @@ class VehicleService
         return $this->vehicles->createDeadline($userId, $vehicleId, Arr::only($data, ['type', 'dueDate']));
     }
 
+    /**
+     * Pays the IUC or insurance of the vehicle and returns it as an expense (POST /expenses).
+     *
+     * The sapi-vehicles pays a deadline by its id, so the pending deadline of the category is looked up first and
+     * created (due on the payment date) if there is none. The requests are not one transaction: if the payment fails
+     * after the deadline was created, it stays pending and the next attempt pays it.
+     *
+     * @param  array{category: string, date: string, amount: int|float|string, validUntil: string, description?: ?string}  $data  validated body
+     * @return array<string, mixed> Expense
+     */
+    public function payExpense(string $userId, string $vehicleId, array $data): array
+    {
+        $pending = collect($this->vehicles->listDeadlines($userId, $vehicleId))
+            ->first(fn (array $deadline) => $deadline['type'] === $data['category'] && $deadline['status'] === 'PENDENTE');
+
+        $pending ??= $this->vehicles->createDeadline($userId, $vehicleId, ['type' => $data['category'], 'dueDate' => $data['date']]);
+
+        // The names of the sapi-vehicles (paidAt); the description only if the browser sent it.
+        $paid = $this->vehicles->payDeadline($userId, $vehicleId, $pending['id'], [
+            'amount' => $data['amount'],
+            'paidAt' => $data['date'],
+            'validUntil' => $data['validUntil'],
+        ] + Arr::only($data, ['description']))['deadline'];
+
+        // The paid deadline as it appears in GET /expenses (the same id; km only in maintenances).
+        return [
+            'id' => $paid['id'],
+            'category' => $paid['type'],
+            'date' => $paid['paidAt'],
+            'amount' => $paid['amount'],
+            'description' => $paid['description'],
+            'km' => null,
+        ];
+    }
+
     /** Undo for create(): a failure here is only reported, because the caller is already answering an error. */
     private function removeQuietly(string $userId, string $vehicleId): void
     {

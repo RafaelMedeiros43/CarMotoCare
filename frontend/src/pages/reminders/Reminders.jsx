@@ -9,56 +9,65 @@ import '../../styles/maintenance.css'
 import './reminders.css'
 
 // Figma: "26 Alertas e lembretes" e "26 Alertas e lembretes — Lembrete em atraso"
-// Dados: GET /vehicles/{id}/deadlines (prazos PENDENTE de IUC, SEGURO e INSPECAO) e `nextService` do veículo (GET /vehicles)
-// Esta página não usa o GET /alerts: os lembretes saem dos prazos e da próxima manutenção
+// Dados: GET /vehicles/{id}/deadlines (prazos PENDENTE de IUC, SEGURO e INSPECAO), os alertas de manutenção abertos
+// (GET /alerts, já carregados pelo useGarage e atualizados em tempo real, os mesmos do sino) e `nextService` do veículo
 
 const TYPE_FILTERS = [['', 'Todos os lembretes'], ['INSPECAO', 'Inspeção'], ['SEGURO', 'Seguro'], ['IUC', 'IUC'], ['MANUTENCAO', 'Manutenção']]
 const DEADLINE_TEXT = {
-  INSPECAO: { title: 'Inspeção periódica', short: 'inspeção', action: 'Registar inspeção', to: '/inspecao' },
-  SEGURO: { title: 'Pagamento do seguro', short: 'seguro', action: 'Registar custo', to: '/custos/registar' },
-  IUC: { title: 'Pagamento do IUC', short: 'IUC', action: 'Registar custo', to: '/custos/registar' },
+  INSPECAO: { title: 'Inspeção periódica', action: 'Registar inspeção', to: '/inspecao' },
+  SEGURO: { title: 'Pagamento do seguro', action: 'Registar custo', to: '/custos/registar' },
+  IUC: { title: 'Pagamento do IUC', action: 'Registar custo', to: '/custos/registar' },
 }
-const MONTHS = ['jan.', 'fev.', 'mar.', 'abr.', 'mai.', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.']
-const shortDate = (iso) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 const load = (api, vehicles) =>
   Promise.all(vehicles.map((v) => api.listDeadlines(v.id).catch(() => []))).then((lists) =>
     Object.fromEntries(vehicles.map((v, i) => [v.id, lists[i]])))
 
-/** Lembretes de um veículo: prazos pendentes (por data) e próxima manutenção (por km) */
-function remindersOf(vehicle, deadlines = []) {
+// Manutenção com km previstos (o alerta ou a peça podem ter só data, se o intervalo for em meses)
+const byKm = (item) => item.kind === 'MANUTENCAO' && item.targetKm != null
+const isLate = (item) => (byKm(item) ? item.kmRemaining < 0 : item.days < 0)
+// Mais atrasada primeiro; sem km (só data) no fim
+const kmOrder = (item) => item.kmRemaining ?? Number.MAX_SAFE_INTEGER
+
+// fromAlert: a peça já chegou ao limite (alerta aberto); sem alerta é só a próxima manutenção prevista
+const maintenanceItem = (key, vehicle, { partId, partName, targetKm, kmRemaining, dueDate }, fromAlert) =>
+  ({ key, kind: 'MANUTENCAO', partId, partName, targetKm, kmRemaining, dueDate, days: dueDate ? daysUntil(dueDate) : null, fromAlert, vehicle })
+
+/**
+ * Lembretes de um veículo: prazos pendentes (por data), alertas de manutenção abertos (por km em falta) e a próxima
+ * manutenção, se essa peça ainda não tiver alerta. Os alertas de prazos ficam de fora: os prazos já vêm do GET /deadlines
+ */
+function remindersOf(vehicle, deadlines = [], alerts = []) {
   const items = deadlines
     .filter((d) => d.status === 'PENDENTE')
     .map((d) => ({ key: d.id, kind: d.type, dueDate: d.dueDate, days: daysUntil(d.dueDate), vehicle }))
     .sort((a, b) => a.days - b.days)
+  const parts = alerts
+    .filter((a) => a.vehicleId === vehicle.id && a.type === 'MANUTENCAO' && a.status === 'ABERTO')
+    .map((a) => maintenanceItem(a.id, vehicle, { ...a, partName: a.title }, true))
   const next = vehicle.nextService
-  if (next) items.push({ key: `km-${vehicle.id}`, kind: 'MANUTENCAO', partName: next.partName, targetKm: next.targetKm, kmRemaining: next.kmRemaining, vehicle })
-  return items
-}
-
-const summaryOf = (items) => {
-  if (!items.length) return 'Sem alertas previstos'
-  const parts = items.map((i) => (i.kind === 'MANUTENCAO' ? `${i.partName} aos ${formatKm(i.targetKm)}` : `${DEADLINE_TEXT[i.kind].short} (${shortDate(i.dueDate)})`))
-  const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}` : parts[0]
-  return `${plural(items.length, 'alerta previsto', 'alertas previstos')}: ${text}`
+  if (next && !parts.some((p) => p.partId === next.partId)) parts.push(maintenanceItem(`km-${vehicle.id}`, vehicle, next, false))
+  return [...items, ...parts.sort((a, b) => kmOrder(a) - kmOrder(b))]
 }
 
 function Row({ item }) {
   const { kind, vehicle } = item
-  const isKm = kind === 'MANUTENCAO'
+  const isMaintenance = kind === 'MANUTENCAO'
+  const isKm = byKm(item)
   const late = !isKm && item.days < 0
   const name = `${vehicle.brand} ${vehicle.model} · ${formatPlateDots(vehicle.plate)}`
-  const action = isKm ? { title: `Próxima manutenção: ${item.partName}`, action: 'Registar manutenção', to: '/manutencao/nova' } : DEADLINE_TEXT[kind]
+  const title = item.fromAlert ? `Trocar: ${item.partName}` : `Próxima manutenção: ${item.partName}`
+  const action = isMaintenance ? { title, action: 'Registar manutenção', to: '/manutencao/nova' } : DEADLINE_TEXT[kind]
   // Negativo: a peça já passou os km previstos
   const kmText = item.kmRemaining < 0 ? `Em atraso há ${formatKm(-item.kmRemaining)}` : `Faltam ${formatKm(item.kmRemaining)}`
   const when = late ? `Em atraso há ${plural(-item.days, 'dia', 'dias')}` : item.days === 0 ? 'Hoje' : `Em ${plural(item.days, 'dia', 'dias')}`
   return (
     <li className="rem-row">
-      <span className={`rem-row__icon${isKm ? ' is-blue' : ''}`}><Icon name={isKm ? 'wrench' : 'clipboard'} size={22} /></span>
+      <span className={`rem-row__icon${isMaintenance ? ' is-blue' : ''}`}><Icon name={isMaintenance ? 'wrench' : 'clipboard'} size={22} /></span>
       <div className="rem-row__main">
         <div className="rem-row__tags">
-          <span className="mon-badge mon-badge--muted">{isKm ? 'Manutenção' : 'Obrigação legal'}</span>
+          <span className="mon-badge mon-badge--muted">{isMaintenance ? 'Manutenção' : 'Obrigação legal'}</span>
           {isKm
             ? <span className="mon-badge rem-tag--blue">Por quilometragem</span>
             : <span className={`mon-badge ${late ? 'rem-tag--late' : 'mon-badge--warn'}`}>{when}</span>}
@@ -76,7 +85,7 @@ function Row({ item }) {
 }
 
 export default function Reminders() {
-  const { vehicles, loading: garageLoading } = useOutletContext()
+  const { vehicles, alerts, loading: garageLoading } = useOutletContext()
   const api = useApi()
   const [vehicleId, setVehicleId] = useState('')
   const [type, setType] = useState('')
@@ -84,13 +93,13 @@ export default function Reminders() {
 
   if (garageLoading) return <p className="muted">A carregar…</p>
 
-  const perVehicle = vehicles.map((v) => ({ vehicle: v, items: remindersOf(v, data?.[v.id]) }))
+  const perVehicle = vehicles.map((v) => ({ vehicle: v, items: remindersOf(v, data?.[v.id], alerts) }))
   const matches = ({ kind }) => !type || kind === type
-  // "Todos": detalhe do primeiro veículo e resumo dos outros; com um veículo escolhido, só esse
-  const detailed = vehicleId ? perVehicle.filter((p) => p.vehicle.id === vehicleId) : perVehicle.slice(0, 1)
-  const summarized = vehicleId ? [] : perVehicle.slice(1)
-  const rows = detailed.flatMap((p) => p.items).filter(matches)
-  const late = perVehicle.flatMap((p) => p.items).filter((i) => i.days < 0).length
+  // "Todos": os lembretes de todos os veículos, um veículo a seguir ao outro; com um veículo escolhido, só esse
+  const shown = vehicleId ? perVehicle.filter((p) => p.vehicle.id === vehicleId) : perVehicle
+  const rows = shown.flatMap((p) => p.items).filter(matches)
+  // Prazos com a data ultrapassada e manutenções com os km ultrapassados
+  const late = perVehicle.flatMap((p) => p.items).filter(isLate).length
 
   return (
     <div className="acct mnt">
@@ -137,15 +146,6 @@ export default function Reminders() {
             </section>
           )}
 
-          {!loading && !error && summarized.map(({ vehicle, items }) => (
-            <button type="button" key={vehicle.id} className="acct-card rem-other" onClick={() => setVehicleId(vehicle.id)}>
-              <Icon name={vehicle.type === 'MOTO' ? 'bike' : 'car'} size={26} />
-              <span>
-                <strong>{vehicle.brand} {vehicle.model} · {formatPlateDots(vehicle.plate)}</strong>
-                <small>{summaryOf(items)}.</small>
-              </span>
-            </button>
-          ))}
           <p className="rem-note">Os lembretes por quilometragem dependem da leitura mais recente do dispositivo OBD</p>
         </>
       )}

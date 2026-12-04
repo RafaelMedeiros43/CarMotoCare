@@ -215,6 +215,13 @@ services:
       RUN_MIGRATIONS: "true"
     ports:
       - "127.0.0.1:8081:8081"
+    # "healthy" = migrações feitas e a responder (o ms-alerts-scheduler espera por isto para a execução de arranque).
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://localhost:8081/health') ? 0 : 1);"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 120s   # primeiro arranque: composer install dentro do contentor
 
   sapi-users:
     <<: *laravel
@@ -400,6 +407,31 @@ services:
       ELASTICSEARCH_URL: http://elasticsearch:9200
       KIBANA_URL: http://kibana:5601
       ELASTIC_INDEX: ${ELASTIC_INDEX:-carmotocare-events}
+  # Tarefa diária (alertas por data): corre alerts:daily logo ao arrancar (para não perder o dia em que o
+  # servidor esteve desligado) e depois todos os dias às ALERTS_DAILY_AT (schedule:work).
+  # Partilha o código e o volume vendor com o ms-alerts, como o ms-alerts-consumer.
+  ms-alerts-scheduler:
+    <<: *laravel
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
+      ms-alerts:
+        condition: service_healthy
+      sapi-vehicles:
+        condition: service_healthy
+    volumes:
+      - ./backend/ms-alerts:/app
+      - ms_alerts_vendor:/app/vendor
+    environment:
+      LOG_CHANNEL: stderr
+      # Outro client id: com "ms-alerts", o publicador ("-publisher") teria o mesmo id do do consumidor e o
+      # broker desligaria um deles.
+      MQTT_CLIENT_ID: ms-alerts-scheduler
+      MQTT_USERNAME: ${MQTT_MS_ALERTS_USER:-}
+      MQTT_PASSWORD: ${MQTT_MS_ALERTS_PASSWORD:-}
+    command: ["sh", "-c", "php artisan alerts:daily; exec php artisan schedule:work"]
 
   # ---------- Dispositivo OBD simulado ----------
   # Usa o mesmo Dockerfile dos serviços Laravel (PHP + Composer), mas sem o entrypoint Laravel.

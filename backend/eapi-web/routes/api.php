@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\DeadlineController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\InspectionController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\ObdDeviceController;
@@ -32,7 +33,7 @@ Route::middleware('auth.jwt')->group(function () {
     Route::get('/alerts', [AlertController::class, 'index']);
 
     // whereUuid: an id that is not a UUID is a 404 and never reaches the sapi-vehicles.
-    Route::whereUuid(['vehicleId', 'maintenanceId', 'partId'])->group(function () {
+    Route::whereUuid(['vehicleId', 'maintenanceId', 'partId', 'inspectionId'])->group(function () {
         Route::get('/vehicles/{vehicleId}', [VehicleController::class, 'show']);
         Route::patch('/vehicles/{vehicleId}', [VehicleController::class, 'update']);
         Route::delete('/vehicles/{vehicleId}', [VehicleController::class, 'destroy']);
@@ -45,7 +46,12 @@ Route::middleware('auth.jwt')->group(function () {
         Route::get('/vehicles/{vehicleId}/maintenances/{maintenanceId}', [MaintenanceController::class, 'show']);
         Route::patch('/vehicles/{vehicleId}/maintenances/{maintenanceId}', [MaintenanceController::class, 'update']);
 
+        Route::get('/vehicles/{vehicleId}/inspections', [InspectionController::class, 'index']);
+        Route::post('/vehicles/{vehicleId}/inspections', [InspectionController::class, 'store']);
+        Route::get('/vehicles/{vehicleId}/inspections/{inspectionId}', [InspectionController::class, 'show']);
+
         Route::get('/vehicles/{vehicleId}/expenses', [ExpenseController::class, 'index']);
+        Route::post('/vehicles/{vehicleId}/expenses', [ExpenseController::class, 'store']);
 
         Route::get('/vehicles/{vehicleId}/parts', [PartController::class, 'index']);
         Route::patch('/vehicles/{vehicleId}/parts/{partId}', [PartController::class, 'update']);

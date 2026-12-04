@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Alert;
 use App\Models\Deadline;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -10,8 +11,8 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * Prazos legais (docs/api/sapi-vehicles.yaml): GET/POST /vehicles/{vehicleId}/deadlines e GET /deadlines.
- * O pagamento (PATCH) ainda não está implementado.
+ * Prazos legais (docs/api/sapi-vehicles.yaml): GET/POST /vehicles/{vehicleId}/deadlines, o pagamento
+ * (PATCH /vehicles/{vehicleId}/deadlines/{deadlineId}) e GET /deadlines.
  */
 class DeadlinesTest extends TestCase
 {
@@ -59,6 +60,25 @@ class DeadlinesTest extends TestCase
             'amount' => $paid ? 146 : null,
             'description' => $paid ? 'IUC 2025' : null,
         ]);
+    }
+
+    private function alert(Deadline $deadline): Alert
+    {
+        return Alert::create([
+            'vehicle_id' => $deadline->vehicle_id,
+            'type' => $deadline->type,
+            'trigger' => 'DATA',
+            'status' => 'ABERTO',
+            'title' => $deadline->type,
+            'deadline_id' => $deadline->id,
+            'due_date' => $deadline->due_date,
+        ]);
+    }
+
+    /** Corpo válido do pagamento (DeadlinePay). */
+    private function payBody(): array
+    {
+        return ['amount' => 146.5, 'paidAt' => '2026-11-20', 'description' => 'IUC 2026', 'validUntil' => '2027-11-30'];
     }
 
     // ---------- POST /vehicles/{vehicleId}/deadlines ----------
@@ -247,6 +267,132 @@ class DeadlinesTest extends TestCase
         $this->getJson("/vehicles/{$vehicle->id}/deadlines", $this->headers($this->user()))->assertNotFound();
         $this->getJson('/vehicles/'.Str::uuid().'/deadlines')->assertNotFound();
         $this->getJson('/vehicles/not-a-uuid/deadlines')->assertNotFound();
+    }
+
+    // ---------- PATCH /vehicles/{vehicleId}/deadlines/{deadlineId} ----------
+
+    public function test_pay_marks_the_deadline_paid_creates_the_next_one_and_closes_only_its_alert(): void
+    {
+        $userId = $this->user();
+        $vehicle = $this->vehicle($userId);
+        $iuc = $this->deadline($vehicle, 'IUC', '2026-11-30');
+        $iucAlert = $this->alert($iuc);
+        $seguroAlert = $this->alert($this->deadline($vehicle, 'SEGURO', '2027-03-31'));
+
+        $response = $this->patchJson("/vehicles/{$vehicle->id}/deadlines/{$iuc->id}", $this->payBody(), $this->headers($userId))
+            ->assertOk()
+            ->assertJsonPath('deadline.id', $iuc->id)
+            ->assertJsonPath('deadline.status', 'CONCLUIDO')
+            ->assertJsonPath('deadline.paidAt', '2026-11-20')
+            ->assertJsonPath('deadline.description', 'IUC 2026')
+            ->assertJsonPath('nextDeadline.type', 'IUC')
+            ->assertJsonPath('nextDeadline.status', 'PENDENTE')
+            ->assertJsonPath('nextDeadline.dueDate', '2027-11-30')
+            ->assertJsonPath('closedAlertIds', [$iucAlert->id]);
+        $this->assertEquals(146.5, $response->json('deadline.amount'));
+
+        $this->assertSame('FECHADO', $iucAlert->fresh()->status);
+        $this->assertNotNull($iucAlert->fresh()->closed_at);
+        $this->assertSame('ABERTO', $seguroAlert->fresh()->status);
+        // R2: o seguinte é o único pendente do tipo.
+        $this->assertSame(1, $vehicle->deadlines()->where('type', 'IUC')->where('status', 'PENDENTE')->count());
+    }
+
+    public function test_pay_without_description_or_alert_and_the_payment_appears_in_the_expenses(): void
+    {
+        $vehicle = $this->vehicle();
+        $seguro = $this->deadline($vehicle, 'SEGURO', '2026-12-31');
+
+        $this->patchJson("/vehicles/{$vehicle->id}/deadlines/{$seguro->id}", [
+            'amount' => 320, 'paidAt' => '2026-11-15', 'validUntil' => '2027-12-31',
+        ])
+            ->assertOk()
+            ->assertJsonPath('deadline.description', null)
+            ->assertJsonPath('closedAlertIds', []);
+
+        // A despesa é o próprio prazo pago (VIEW expenses), com o mesmo id.
+        $this->getJson("/vehicles/{$vehicle->id}/expenses")
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id', $seguro->id)
+            ->assertJsonPath('0.category', 'SEGURO')
+            ->assertJsonPath('0.date', '2026-11-15');
+    }
+
+    public function test_paying_a_paid_or_an_inspection_deadline_is_a_409(): void
+    {
+        $vehicle = $this->vehicle();
+        $paid = $this->deadline($vehicle, 'IUC', '2026-01-31', paid: true);
+        $inspection = $this->deadline($vehicle, 'INSPECAO', '2026-12-31');
+
+        foreach ([$paid, $inspection] as $deadline) {
+            $this->patchJson("/vehicles/{$vehicle->id}/deadlines/{$deadline->id}", $this->payBody())
+                ->assertStatus(409)
+                ->assertHeader('Content-Type', 'application/problem+json');
+        }
+
+        $this->assertSame(2, $vehicle->deadlines()->count());
+        $this->assertSame('IUC 2025', $paid->fresh()->description);
+        $this->assertSame('PENDENTE', $inspection->fresh()->status);
+    }
+
+    public function test_pay_reports_invalid_fields_by_name(): void
+    {
+        $vehicle = $this->vehicle();
+        $iuc = $this->deadline($vehicle, 'IUC', '2026-11-30');
+        $tomorrow = now()->addDay()->toDateString();
+
+        foreach ([
+            [['amount' => null], 'amount'],
+            [['amount' => 0], 'amount'],
+            [['amount' => 10.555], 'amount'],
+            [['amount' => 100000000], 'amount'],
+            [['paidAt' => null], 'paidAt'],
+            [['paidAt' => '20-11-2026'], 'paidAt'],
+            [['paidAt' => $tomorrow, 'validUntil' => '2099-01-01'], 'paidAt'],
+            [['validUntil' => null], 'validUntil'],
+            [['validUntil' => '2026-11-20'], 'validUntil'],
+            [['description' => str_repeat('a', 256)], 'description'],
+        ] as [$override, $field]) {
+            // null = campo em falta.
+            $body = array_filter(array_merge($this->payBody(), $override), fn ($value) => $value !== null);
+
+            $this->patchJson("/vehicles/{$vehicle->id}/deadlines/{$iuc->id}", $body)
+                ->assertStatus(400)
+                ->assertHeader('Content-Type', 'application/problem+json')
+                ->assertJsonPath('errors.0.field', $field);
+        }
+
+        $this->assertSame('PENDENTE', $iuc->fresh()->status);
+        $this->assertSame(1, $vehicle->deadlines()->count());
+    }
+
+    public function test_pay_on_another_users_vehicle_or_another_vehicles_deadline_is_404(): void
+    {
+        $userId = $this->user();
+        $vehicle = $this->vehicle($userId);
+        $iuc = $this->deadline($vehicle, 'IUC', '2026-11-30');
+        $fromOtherVehicle = $this->deadline($this->vehicle($userId, 'ZZ-99-ZZ'), 'IUC', '2026-11-30');
+        $path = "/vehicles/{$vehicle->id}/deadlines";
+
+        $this->patchJson("{$path}/{$iuc->id}", $this->payBody(), $this->headers($this->user()))
+            ->assertNotFound()
+            ->assertHeader('Content-Type', 'application/problem+json');
+        $this->patchJson("{$path}/{$fromOtherVehicle->id}", $this->payBody(), $this->headers($userId))->assertNotFound();
+        $this->patchJson("{$path}/".Str::uuid(), $this->payBody())->assertNotFound();
+        $this->patchJson("{$path}/not-a-uuid", $this->payBody())->assertNotFound();
+
+        $this->assertSame(2, Deadline::query()->where('status', 'PENDENTE')->count());
+    }
+
+    public function test_pay_rejects_a_header_that_is_not_a_uuid(): void
+    {
+        $vehicle = $this->vehicle();
+        $iuc = $this->deadline($vehicle, 'IUC', '2026-11-30');
+
+        $this->patchJson("/vehicles/{$vehicle->id}/deadlines/{$iuc->id}", $this->payBody(), ['X-User-Id' => 'abc'])
+            ->assertStatus(400)
+            ->assertJsonPath('errors.0.field', 'X-User-Id');
     }
 
     // ---------- GET /deadlines ----------

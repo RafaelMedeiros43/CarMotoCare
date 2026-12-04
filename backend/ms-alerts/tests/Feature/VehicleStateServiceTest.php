@@ -38,7 +38,7 @@ final class VehicleStateServiceTest extends TestCase
 
         config([
             'services.sapi_vehicles.url' => self::BASE_URL,
-            'mqtt.km_threshold' => 1000,
+            'alerts.km_threshold' => 1000,
         ]);
 
         $this->publisher = new FakeMqttPublisher;

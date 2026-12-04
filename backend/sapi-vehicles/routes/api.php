@@ -3,6 +3,7 @@
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\DeadlineController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\InspectionController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\ObdDeviceController;
 use App\Http\Controllers\ObdReadingController;
@@ -16,7 +17,7 @@ Route::get('/vehicles', [VehicleController::class, 'index']);
 Route::post('/vehicles', [VehicleController::class, 'store']);
 
 // whereUuid: an id that is not a UUID is a 404, not a database error.
-Route::whereUuid(['vehicleId', 'maintenanceId', 'partId'])->group(function () {
+Route::whereUuid(['vehicleId', 'maintenanceId', 'partId', 'deadlineId', 'inspectionId'])->group(function () {
     Route::get('/vehicles/{vehicleId}', [VehicleController::class, 'show']);
     Route::patch('/vehicles/{vehicleId}', [VehicleController::class, 'update']);
     Route::delete('/vehicles/{vehicleId}', [VehicleController::class, 'destroy']);
@@ -25,11 +26,16 @@ Route::whereUuid(['vehicleId', 'maintenanceId', 'partId'])->group(function () {
 
     Route::get('/vehicles/{vehicleId}/deadlines', [DeadlineController::class, 'index']);
     Route::post('/vehicles/{vehicleId}/deadlines', [DeadlineController::class, 'store']);
+    Route::patch('/vehicles/{vehicleId}/deadlines/{deadlineId}', [DeadlineController::class, 'pay']);
 
     Route::get('/vehicles/{vehicleId}/maintenances', [MaintenanceController::class, 'index']);
     Route::post('/vehicles/{vehicleId}/maintenances', [MaintenanceController::class, 'store']);
     Route::get('/vehicles/{vehicleId}/maintenances/{maintenanceId}', [MaintenanceController::class, 'show']);
     Route::patch('/vehicles/{vehicleId}/maintenances/{maintenanceId}', [MaintenanceController::class, 'update']);
+
+    Route::get('/vehicles/{vehicleId}/inspections', [InspectionController::class, 'index']);
+    Route::post('/vehicles/{vehicleId}/inspections', [InspectionController::class, 'store']);
+    Route::get('/vehicles/{vehicleId}/inspections/{inspectionId}', [InspectionController::class, 'show']);
 
     Route::get('/vehicles/{vehicleId}/expenses', [ExpenseController::class, 'index']);
 
@@ -52,6 +58,9 @@ Route::get('/obd-devices/{deviceId}', [ObdDeviceController::class, 'lookup'])
 
 // Pending deadlines of every vehicle (for the alerts microservice; no X-User-Id).
 Route::get('/deadlines', [DeadlineController::class, 'pending']);
+
+// Pending inspection deadlines of every vehicle, with the vehicle (for the alerts microservice; no X-User-Id).
+Route::get('/inspections', [InspectionController::class, 'pending']);
 
 // Parts of every vehicle, by filter (for the alerts microservice; no X-User-Id).
 Route::get('/parts', [PartController::class, 'filter']);
