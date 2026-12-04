@@ -3,7 +3,7 @@
 openapi: 3.0.3
 info:
   title: CarMotoCare — SAPI Veículos
-  version: 8.0.0
+  version: 8.1.0
   description: 'System API interna (sem exposição pública). Veículos, km, prazos, peças e intervalos, manutenções,
     inspeções, custos, alertas, emparelhamento OBD, leituras e último estado. 32 operações.
 
@@ -235,8 +235,10 @@ paths:
       summary: Pagar um prazo
       operationId: payDeadline
       description: Marca o prazo como pago (`amount`, `paidAt`, `description`), cria o prazo seguinte com data `validUntil`
-        e fecha o alerta correspondente, tudo na mesma transação. Só a SAPI cria o prazo seguinte. Também regista
-        a despesa (categoria IUC ou SEGURO).
+        e fecha o alerta aberto do prazo, tudo na mesma transação. Só a SAPI cria o prazo seguinte. A despesa não
+        tem registo próprio, porque o prazo pago passa a aparecer em `GET /vehicles/{vehicleId}/expenses` (categoria IUC
+        ou SEGURO, com o mesmo id). 404 se o veículo não for do utilizador ou se o prazo não for deste veículo. 409
+        se o prazo já estiver pago ou se for de INSPECAO (fecha ao registar a inspeção).
       parameters:
       - $ref: '#/components/parameters/VehicleId'
       - $ref: '#/components/parameters/UserIdOptional'
@@ -1247,21 +1249,25 @@ components:
           type: number
           format: double
           minimum: 0
+          maximum: 99999999.99
           example: 146.0
-          description: Valor em euros.
+          description: Valor em euros, com no máximo 2 casas decimais.
           exclusiveMinimum: true
         paidAt:
           type: string
           format: date
           example: '2026-11-24'
+          description: Data do pagamento. Não pode ser no futuro.
         description:
           type: string
+          maxLength: 255
+          nullable: true
           example: IUC 2026
         validUntil:
           type: string
           format: date
-          example: '2026-11-24'
-          description: Nova validade. É a data do prazo seguinte.
+          example: '2027-11-24'
+          description: Nova validade, depois de `paidAt`. É a data do prazo seguinte.
       required:
       - amount
       - paidAt

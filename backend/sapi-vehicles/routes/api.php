@@ -16,7 +16,7 @@ Route::get('/vehicles', [VehicleController::class, 'index']);
 Route::post('/vehicles', [VehicleController::class, 'store']);
 
 // whereUuid: an id that is not a UUID is a 404, not a database error.
-Route::whereUuid(['vehicleId', 'maintenanceId', 'partId'])->group(function () {
+Route::whereUuid(['vehicleId', 'maintenanceId', 'partId', 'deadlineId'])->group(function () {
     Route::get('/vehicles/{vehicleId}', [VehicleController::class, 'show']);
     Route::patch('/vehicles/{vehicleId}', [VehicleController::class, 'update']);
     Route::delete('/vehicles/{vehicleId}', [VehicleController::class, 'destroy']);
@@ -25,6 +25,7 @@ Route::whereUuid(['vehicleId', 'maintenanceId', 'partId'])->group(function () {
 
     Route::get('/vehicles/{vehicleId}/deadlines', [DeadlineController::class, 'index']);
     Route::post('/vehicles/{vehicleId}/deadlines', [DeadlineController::class, 'store']);
+    Route::patch('/vehicles/{vehicleId}/deadlines/{deadlineId}', [DeadlineController::class, 'pay']);
 
     Route::get('/vehicles/{vehicleId}/maintenances', [MaintenanceController::class, 'index']);
     Route::post('/vehicles/{vehicleId}/maintenances', [MaintenanceController::class, 'store']);

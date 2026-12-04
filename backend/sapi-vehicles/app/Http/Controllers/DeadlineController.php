@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CreateDeadlineRequest;
 use App\Http\Requests\ListPendingDeadlinesRequest;
+use App\Http\Requests\PayDeadlineRequest;
 use App\Http\Requests\ShowVehicleRequest;
 use App\Http\Resources\DeadlineResource;
 use App\Services\DeadlineService;
@@ -26,6 +27,19 @@ class DeadlineController extends Controller
         $deadline = $this->deadlines->create($vehicleId, $request->userId(), $request->validated());
 
         return (new DeadlineResource($deadline))->response()->setStatusCode(201);
+    }
+
+    /** PATCH /vehicles/{vehicleId}/deadlines/{deadlineId} */
+    public function pay(PayDeadlineRequest $request, string $vehicleId, string $deadlineId): JsonResponse
+    {
+        [$deadline, $next, $closedAlertIds] = $this->deadlines->pay($vehicleId, $deadlineId, $request->userId(), $request->validated());
+
+        // DeadlinePaymentResult: the paid deadline, the next one and the alerts closed by the payment.
+        return response()->json([
+            'deadline' => (new DeadlineResource($deadline))->resolve($request),
+            'nextDeadline' => (new DeadlineResource($next))->resolve($request),
+            'closedAlertIds' => $closedAlertIds,
+        ]);
     }
 
     /** GET /deadlines */

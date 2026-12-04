@@ -45,6 +45,7 @@ Route::middleware('auth.jwt')->group(function () {
         Route::patch('/vehicles/{vehicleId}/maintenances/{maintenanceId}', [MaintenanceController::class, 'update']);
 
         Route::get('/vehicles/{vehicleId}/expenses', [ExpenseController::class, 'index']);
+        Route::post('/vehicles/{vehicleId}/expenses', [ExpenseController::class, 'store']);
 
         Route::get('/vehicles/{vehicleId}/parts', [PartController::class, 'index']);
         Route::patch('/vehicles/{vehicleId}/parts/{partId}', [PartController::class, 'update']);

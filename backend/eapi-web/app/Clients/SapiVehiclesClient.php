@@ -87,6 +87,17 @@ class SapiVehiclesClient
     }
 
     /**
+     * PATCH /vehicles/{vehicleId}/deadlines/{deadlineId}: pays the deadline (409 if it is already paid).
+     *
+     * @param  array{amount: int|float|string, paidAt: string, validUntil: string, description?: ?string}  $data
+     * @return array{deadline: array<string, mixed>, nextDeadline: array<string, mixed>, closedAlertIds: array<int, string>}
+     */
+    public function payDeadline(string $userId, string $vehicleId, string $deadlineId, array $data): array
+    {
+        return $this->send($userId, fn (PendingRequest $http) => $http->patch($this->vehiclePath($vehicleId).'/deadlines/'.$deadlineId, $data))->json() ?? [];
+    }
+
+    /**
      * POST /vehicles/{vehicleId}/deadlines (409 if the type already has a pending deadline)
      *
      * @param  array{type: string, dueDate: string}  $data
