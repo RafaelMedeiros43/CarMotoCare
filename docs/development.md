@@ -252,8 +252,24 @@ docker compose exec sapi-users php artisan db:seed
 docker compose exec sapi-vehicles php artisan db:seed
 ```
 
-Conta criada: `demo@carmotocare.pt` com a palavra-passe `demo1234`. Só para desenvolvimento: não carregar
-numa instalação exposta na Internet.
+Contas criadas: `demo@carmotocare.pt` com a palavra-passe `demo1234` e o administrador `admin@carmotocare.pt`
+com `admin1234`. Só para desenvolvimento: não carregar numa instalação exposta na Internet.
+
+### Administradores
+
+Cada conta tem um papel, `USER` (por defeito) ou `ADMIN`, que vai no claim `role` do JWT. Os endpoints
+`GET /admin/...` da EAPI (`/admin/stats`, `/admin/users`, `/admin/users/{userId}`,
+`/admin/users/{userId}/vehicles`) só respondem a administradores (403 aos outros). Nenhum endpoint muda o papel;
+o primeiro administrador cria-se na SAPI (depois de `docker compose restart sapi-users`, para correr a migração):
+
+```bash
+docker compose exec sapi-users php artisan users:role ana@carmotocare.pt ADMIN
+docker compose exec sapi-users php artisan users:role ana@carmotocare.pt USER   # recusa retirar o último ADMIN, salvo com --force
+```
+
+A pessoa tem de iniciar sessão outra vez para o novo token trazer o papel. O papel do JWT é uma cópia do momento do
+login: quem o perde mantém o acesso até o token expirar (`JWT_TTL_SECONDS`, 1 h por defeito). Contratos em
+[`api/eapi-web.yaml`](api/eapi-web.yaml) e [`api/sapi-users.yaml`](api/sapi-users.yaml).
 
 ### Reset
 
@@ -328,6 +344,7 @@ mostrar a alguém ou abrir no telemóvel.
 | `service "rabbitmq-init" didn't complete successfully` | Falta ou está errada uma variável `MQTT_*` no `.env` | Ver `docker compose logs rabbitmq-init`, corrigir e repetir `docker compose up -d` |
 | O simulador é recusado pelo broker | O `OBD_DEVICE_ID` não está na `MQTT_DEVICES` ou a palavra-passe é diferente | Acertar o `.env` e correr `docker compose up -d` |
 | Os alertas novos só aparecem ao recarregar a página | Faltam as `REVERB_*` no `.env`, o Nginx foi construído com outra chave, ou o `reverb`/`eapi-alerts-listener` está em baixo | Ver `docker compose logs reverb eapi-alerts-listener`; depois `docker compose up -d --build nginx` |
+| O Kibana / Elasticsearch não arrancam com o `docker compose up` | Estão no perfil `elastic`, fora do arranque normal | `docker compose --profile elastic up -d` (ver [`elastic-bridge/README.md`](../elastic-bridge/README.md)) |
 | O ms-obd descarta as leituras do simulador (V5) | `SPEED_FACTOR` alto para o limite de velocidade do ms-obd | Subir `MAX_SPEED_KMH` em `backend/ms-obd/.env` e reiniciar o `ms-obd-consumer` (ver [`obd-simulator/README.md`](../obd-simulator/README.md)) |
 
 ## Estrutura
@@ -344,6 +361,7 @@ carmotocare/
 │   ├── ms-obd/          valida leituras do OBD e atualiza a quilometragem
 │   └── ms-alerts/       cria alertas por km e por data
 ├── frontend/        React + Vite
+├── elastic-bridge/  ponte MQTT → Elasticsearch (observabilidade, opcional)
 └── obd-simulator/   simulador do dispositivo OBD
 ```
 
