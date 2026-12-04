@@ -151,6 +151,37 @@ class SapiVehiclesClient
     }
 
     /**
+     * GET /vehicles/{vehicleId}/inspections
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function listInspections(string $userId, string $vehicleId): array
+    {
+        return $this->send($userId, fn (PendingRequest $http) => $http->get($this->vehiclePath($vehicleId).'/inspections'))->json() ?? [];
+    }
+
+    /**
+     * POST /vehicles/{vehicleId}/inspections (the SAPI computes the validity, closes the deadline and its alert)
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed> the inspection plus nextDeadline and closedAlertIds
+     */
+    public function createInspection(string $userId, string $vehicleId, array $data): array
+    {
+        return $this->send($userId, fn (PendingRequest $http) => $http->post($this->vehiclePath($vehicleId).'/inspections', $data))->json() ?? [];
+    }
+
+    /**
+     * GET /vehicles/{vehicleId}/inspections/{inspectionId}
+     *
+     * @return array<string, mixed>
+     */
+    public function getInspection(string $userId, string $vehicleId, string $inspectionId): array
+    {
+        return $this->send($userId, fn (PendingRequest $http) => $http->get($this->vehiclePath($vehicleId).'/inspections/'.rawurlencode($inspectionId)))->json() ?? [];
+    }
+
+    /**
      * GET /vehicles/{vehicleId}/expenses
      *
      * @return array<int, array<string, mixed>>
