@@ -28,13 +28,4 @@ return [
         'alert_created' => 'app/alert/created',
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Alertas por km
-    |--------------------------------------------------------------------------
-    | Um alerta cria-se quando nextAlertKm - km <= km_threshold (docs/mqtt/mqtt-contract.md, secção 4).
-    */
-
-    'km_threshold' => (int) env('ALERT_KM_THRESHOLD', 1000),
-
 ];

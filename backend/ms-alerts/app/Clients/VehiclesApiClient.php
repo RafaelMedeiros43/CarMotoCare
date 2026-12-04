@@ -16,58 +16,76 @@ use Illuminate\Support\Facades\Http;
 final class VehiclesApiClient
 {
     /**
-     * GET /parts?vehicleId&kmRemainingLte&openAlert=false: as peças do veículo que precisam de alerta por km.
+     * GET /deadlines?dueBefore: os prazos pendentes (IUC, seguro, inspeção) de todos os veículos até essa data,
+     * incluindo os já vencidos e os que já têm alerta aberto.
      *
-     * @return array<int, array{id: string, name: string, nextKm: int}>
+     * @return array<int, array{id: string, vehicleId: string, type: 'IUC'|'SEGURO'|'INSPECAO', dueDate: string}>
      *
      * @throws VehiclesApiException
      */
-    public function partsNeedingKmAlert(string $vehicleId, int $kmRemainingLte): array
+    public function pendingDeadlines(string $dueBefore): array
     {
-        $response = $this->send(fn (): Response => $this->http()->get('/parts', [
-            'vehicleId' => $vehicleId,
-            'kmRemainingLte' => $kmRemainingLte,
-            'openAlert' => 'false',
-        ]));
-
-        $this->ensureSuccessful($response, 'GET /parts');
-
-        $data = $response->json();
-
-        if (! is_array($data) || ! array_is_list($data)) {
-            throw new VehiclesApiException('GET /parts devolveu uma resposta inválida.');
-        }
-
-        $parts = [];
-
-        foreach ($data as $part) {
-            if (! is_array($part) || ! is_string($part['id'] ?? null) || ! is_string($part['name'] ?? null) || ! is_int($part['nextKm'] ?? null)) {
-                throw new VehiclesApiException('GET /parts devolveu uma peça inválida.');
-            }
-
-            $parts[] = ['id' => $part['id'], 'name' => $part['name'], 'nextKm' => $part['nextKm']];
-        }
-
-        return $parts;
+        return $this->list('/deadlines', ['dueBefore' => $dueBefore], [
+            'id' => 'is_string',
+            'vehicleId' => 'is_string',
+            'type' => fn (mixed $type): bool => in_array($type, ['IUC', 'SEGURO', 'INSPECAO'], true),
+            'dueDate' => 'is_string',
+        ]);
     }
 
     /**
-     * POST /alerts (schema AlertCreate) de uma peça, por km.
+     * GET /parts?dueWithinDays&openAlert=false: as peças de todos os veículos com data prevista até daqui a N dias
+     * (incluindo as vencidas) e sem alerta aberto.
      *
+     * @return array<int, array{id: string, vehicleId: string, name: string, nextDate: string}>
+     *
+     * @throws VehiclesApiException
+     */
+    public function partsDueWithinDays(int $days): array
+    {
+        return $this->list('/parts', ['dueWithinDays' => $days, 'openAlert' => 'false'], [
+            'id' => 'is_string',
+            'vehicleId' => 'is_string',
+            'name' => 'is_string',
+            'nextDate' => 'is_string',
+        ]);
+    }
+
+    /**
+     * GET /parts?vehicleId&kmRemainingLte&openAlert=false: as peças que precisam de alerta por km, de um veículo
+     * ou, sem vehicleId, de todos (verificação da tarefa diária).
+     *
+     * @return array<int, array{id: string, vehicleId: string, name: string, nextKm: int}>
+     *
+     * @throws VehiclesApiException
+     */
+    public function partsNeedingKmAlert(?string $vehicleId, int $kmRemainingLte): array
+    {
+        $query = ['kmRemainingLte' => $kmRemainingLte, 'openAlert' => 'false'];
+
+        if ($vehicleId !== null) {
+            $query = ['vehicleId' => $vehicleId] + $query;
+        }
+
+        return $this->list('/parts', $query, [
+            'id' => 'is_string',
+            'vehicleId' => 'is_string',
+            'name' => 'is_string',
+            'nextKm' => 'is_int',
+        ]);
+    }
+
+    /**
+     * POST /alerts com o corpo dado (schema AlertCreate).
+     *
+     * @param  array<string, mixed>  $body
      * @return array<string, mixed>|null o Alert criado (201), ou null se já havia um alerta aberto (409)
      *
      * @throws VehiclesApiException
      */
-    public function createKmAlert(string $vehicleId, string $partId, string $title, int $targetKm): ?array
+    public function createAlert(array $body): ?array
     {
-        $response = $this->send(fn (): Response => $this->http()->post('/alerts', [
-            'vehicleId' => $vehicleId,
-            'type' => 'MANUTENCAO',
-            'trigger' => 'KM',
-            'title' => $title,
-            'partId' => $partId,
-            'targetKm' => $targetKm,
-        ]));
+        $response = $this->send(fn (): Response => $this->http()->post('/alerts', $body));
 
         if ($response->status() === 409) {
             return null;
@@ -82,6 +100,47 @@ final class VehiclesApiClient
         }
 
         return $data;
+    }
+
+    /**
+     * Pede uma lista e devolve, de cada item, só os campos dados. Um item sem um dos campos (ou com um valor que não
+     * passa a sua verificação) descarta a resposta inteira.
+     *
+     * @param  array<string, mixed>  $query
+     * @param  array<string, callable(mixed): bool>  $fields  campo => verificação do valor
+     * @return array<int, array<string, mixed>>
+     *
+     * @throws VehiclesApiException
+     */
+    private function list(string $path, array $query, array $fields): array
+    {
+        $response = $this->send(fn (): Response => $this->http()->get($path, $query));
+
+        $this->ensureSuccessful($response, 'GET '.$path);
+
+        $data = $response->json();
+
+        if (! is_array($data) || ! array_is_list($data)) {
+            throw new VehiclesApiException(sprintf('GET %s devolveu uma resposta inválida.', $path));
+        }
+
+        $items = [];
+
+        foreach ($data as $item) {
+            $picked = [];
+
+            foreach ($fields as $field => $isValid) {
+                if (! is_array($item) || ! $isValid($item[$field] ?? null)) {
+                    throw new VehiclesApiException(sprintf('GET %s devolveu um item sem %s válido.', $path, $field));
+                }
+
+                $picked[$field] = $item[$field];
+            }
+
+            $items[] = $picked;
+        }
+
+        return $items;
     }
 
     private function http(): PendingRequest

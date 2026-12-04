@@ -19,7 +19,10 @@ function describe(alert) {
     case 'INSPECAO': return { icon: 'clipboard', warn: true, title: `Alerta: inspeção ${days < 0 ? 'expirada' : 'a expirar'} ${dueIn(days)}`, detail: `válida até ${formatDate(alert.dueDate)}` }
     case 'SEGURO': return { icon: 'shieldCheck', title: `Seguro a renovar ${dueIn(days)}`, detail: formatDate(alert.dueDate) }
     case 'IUC': return { icon: 'wallet', title: `IUC a pagar ${dueIn(days)}`, detail: formatDate(alert.dueDate) }
-    default: return { icon: 'wrench', title: `${alert.title} aos ${formatKm(alert.targetKm)} a aproximar-se`, detail: `faltam ${formatKm(alert.kmRemaining)}` }
+    // Manutenção: sem targetKm é um alerta por data (peça com intervalo em meses, tarefa diária do ms-alerts)
+    default: return alert.targetKm == null
+      ? { icon: 'wrench', title: `${alert.title} a trocar ${dueIn(days)}`, detail: formatDate(alert.dueDate) }
+      : { icon: 'wrench', title: `${alert.title} aos ${formatKm(alert.targetKm)} a aproximar-se`, detail: `faltam ${formatKm(alert.kmRemaining)}` }
   }
 }
 
