@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: CarMotoCare — EAPI Web
-  version: 7.1.0
+  version: 7.2.0
   description: 'Experience API usada pela Web App (React, PWA). Autenticação por JWT (Bearer). Fala diretamente
     com as SAPIs. 29 operações de negócio, mais a autorização do canal WebSocket (POST /broadcasting/auth).
 
@@ -600,7 +600,12 @@ paths:
       summary: Pagar IUC ou seguro
       operationId: payExpense
       description: Paga o prazo pendente desse tipo (ou cria-o primeiro), cria o seguinte (data = `validUntil`)
-        e fecha o alerta. Na SAPI corresponde a `PATCH /vehicles/{vehicleId}/deadlines/{deadlineId}`.
+        e fecha o alerta. Na SAPI são até três pedidos, sem transação entre eles. Primeiro, `GET /vehicles/{vehicleId}/deadlines`
+        procura o prazo pendente da categoria. Se não houver, `POST /vehicles/{vehicleId}/deadlines` cria-o com
+        `dueDate` = `date`. Depois, `PATCH /vehicles/{vehicleId}/deadlines/{deadlineId}` paga-o. Se o pagamento falhar
+        depois de criar o prazo, este fica pendente e é o que um novo pedido paga. A resposta é o prazo pago visto
+        como despesa (o mesmo id que aparece em `GET /vehicles/{vehicleId}/expenses`, `km` a null). 409 se o prazo
+        tiver sido pago entretanto por outro pedido.
       parameters:
       - $ref: '#/components/parameters/VehicleId'
       requestBody:
@@ -622,6 +627,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /vehicles/{vehicleId}/parts:
     get:
       tags:
@@ -1264,22 +1271,25 @@ components:
           type: string
           format: date
           example: '2026-11-24'
-          description: Data do pagamento.
+          description: Data do pagamento. Não pode ser no futuro.
         amount:
           type: number
           format: double
           minimum: 0
+          maximum: 99999999.99
           example: 146.0
-          description: Valor em euros.
+          description: Valor em euros, com no máximo 2 casas decimais.
           exclusiveMinimum: true
         description:
           type: string
+          maxLength: 255
+          nullable: true
           example: Seguro anual
         validUntil:
           type: string
           format: date
-          example: '2026-11-24'
-          description: Nova validade (data do prazo seguinte).
+          example: '2027-11-24'
+          description: Nova validade (data do prazo seguinte), depois de `date`.
       required:
       - category
       - date
