@@ -88,7 +88,7 @@ export function searchWorkshops({ lat, lon, radiusKm, type, q }) {
 
 // Custos 
 // GET /vehicles/{id}/inspections => Inspection[] { id, vehicleId, date, result 'APROVADA'|'REPROVADA', amount, km, validUntil, deficiencies[] }
-// (Rota ainda não existe na EAPI Web; os custos de inspeção já vêm em GET /expenses com category INSPECAO)
+// (os custos de inspeção também vêm em GET /expenses com category INSPECAO)
 export const listInspections = (vehicleId) => request(`/vehicles/${vehicleId}/inspections`)
 
 // GET /vehicles/{id}/inspections/{inspectionId} => Inspection (resultado, validade, valor pago e deficiências)

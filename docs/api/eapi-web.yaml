@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: CarMotoCare — EAPI Web
-  version: 7.2.0
+  version: 7.3.0
   description: 'Experience API usada pela Web App (React, PWA). Autenticação por JWT (Bearer). Fala diretamente
     com as SAPIs. 29 operações de negócio, mais a autorização do canal WebSocket (POST /broadcasting/auth).
 
@@ -507,6 +507,7 @@ paths:
       - Inspeção
       summary: Listar inspeções periódicas
       operationId: listInspections
+      description: A mais recente primeiro (por `date` e, no mesmo dia, pela ordem de registo).
       parameters:
       - $ref: '#/components/parameters/VehicleId'
       responses:
@@ -527,8 +528,13 @@ paths:
       - Inspeção
       summary: Registar inspeção periódica
       operationId: createInspection
-      description: 'A km vem do veículo. Se aprovada: calcula a validade, fecha o alerta anterior e cria o prazo
-        seguinte. Se reprovada: o prazo continua pendente.'
+      description: 'A km vem do veículo. Tudo na mesma transação. Se aprovada: calcula a validade a partir de `date`
+        (CARRO: +2 anos se nessa nova data o carro ainda não tiver mais de 8 anos, contados desde `firstRegistration`,
+        senão +1 ano; MOTO: +2 anos), marca o prazo de INSPECAO pendente como CONCLUIDO (`paidAt` = `date`, sem `amount`,
+        porque o valor está na inspeção), cria o prazo seguinte com essa validade e fecha o alerta aberto do prazo; sem
+        prazo pendente, só cria o seguinte. Se reprovada: não cria nem fecha nada (o prazo continua pendente). Uma
+        inspeção aprovada com data anterior à de outra aprovada já registada é guardada (conta nos custos), mas não mexe
+        no prazo nem nos alertas (`nextDeadline` null e `closedAlertIds` vazio). 404 se o veículo não for do utilizador.'
       parameters:
       - $ref: '#/components/parameters/VehicleId'
       requestBody:
@@ -1435,6 +1441,8 @@ components:
       properties:
         description:
           type: string
+          minLength: 1
+          maxLength: 255
           example: Desgaste irregular dos pneus traseiros
         severity:
           $ref: '#/components/schemas/DeficiencySeverity'
@@ -1497,16 +1505,19 @@ components:
           type: string
           format: date
           example: '2026-11-24'
+          description: Data da inspeção. Não pode ser no futuro.
         result:
           $ref: '#/components/schemas/InspectionResult'
         amount:
           type: number
           format: double
           minimum: 0
+          maximum: 99999999.99
           example: 146.0
-          description: Valor em euros.
+          description: Valor em euros, com no máximo 2 casas decimais.
         deficiencies:
           type: array
+          maxItems: 50
           items:
             $ref: '#/components/schemas/Deficiency'
       required:
@@ -1522,7 +1533,7 @@ components:
             nullable: true
             allOf:
             - $ref: '#/components/schemas/Deadline'
-            description: Prazo de inspeção seguinte (só se aprovada).
+            description: Prazo de inspeção seguinte (só se aprovada e sem outra aprovada com data posterior).
           closedAlertIds:
             type: array
             items:
