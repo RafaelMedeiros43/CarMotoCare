@@ -9,7 +9,7 @@ Pastas em `src/`:
 
 ```
 src/
-├── api/            chamadas à EAPI (client.js, auth.js, vehicles.js)
+├── api/            chamadas à EAPI (client.js, auth.js, vehicles.js) e alertas em tempo real (realtime.js)
 ├── components/
 │   ├── layout/     estrutura da app (AppShell, NotificationsMenu, Navbar, Footer, AuthAside) e o seu CSS
 │   └── ui/         componentes reutilizáveis (Field, PasswordField, SelectField, VehicleSelect, Icons)
@@ -30,3 +30,8 @@ src/
 npm install
 npm run dev
 ```
+
+**Alertas em tempo real:** o `useGarage` liga-se ao canal do utilizador com o `laravel-echo`
+(`src/api/realtime.js`) e junta cada alerta novo à lista, e o sino mostra-o. A chave pública vem de
+`VITE_REVERB_APP_KEY`, posta no JavaScript durante o build. Só funciona no site do Docker: no `npm run dev`
+não há caminho para o Reverb.

@@ -3,26 +3,52 @@
 Alinhado com a arquitetura v17 e a SAPI Veículos v8.
 
 == 1. Broker ==
-- RabbitMQ com o plugin rabbitmq_mqtt (MQTT 3.1.1; os "/" dos tópicos passam a "." nas routing keys).
+- RabbitMQ com o plugin rabbitmq_mqtt (MQTT 3.1.1; os "/" dos tópicos passam a "." nas routing keys da
+  exchange amq.topic).
 - Porta 8883 (MQTT + TLS) exposta só para os dispositivos OBD; porta 1883 só na rede interna (microserviços e
-  EAPI Web).
-- Autenticação: um utilizador RabbitMQ por dispositivo (username = deviceId, palavra-passe própria), com
-  permissão de publicar só no seu tópico. Os microserviços e a EAPI têm cada um o seu utilizador interno.
-  (Permissões por tópico com a variável {username} do RabbitMQ: confirmar na configuração.)
+  EAPI Web). O TLS está POR FAZER: até lá só existe a 1883, aberta no computador apenas em 127.0.0.1.
 - Payloads em JSON UTF-8, nomes em camelCase, datas em ISO 8601 UTC (ex.: "2026-11-22T21:51:00Z").
+
+Autenticação (quem pode entrar): obrigatória, ligações sem utilizador são recusadas. Cada cliente tem o seu
+utilizador RabbitMQ e a sua palavra-passe:
+  - um por dispositivo, com username = deviceId;
+  - um por serviço: ms-obd, ms-alerts e eapi;
+  - o admin serve só para gerir o broker (consola); nenhum serviço nem dispositivo o usa.
+
+Autorização (o que cada um pode fazer): permissões por tópico; o que não está na tabela é recusado.
+
+| Utilizador             | Pode publicar em         | Pode subscrever   |
+|------------------------|--------------------------|-------------------|
+| dispositivo (deviceId) | obd/telemetry/{deviceId} | nada              |
+| ms-obd                 | app/vehicle/state        | obd/telemetry/+   |
+| ms-alerts              | app/alert/created        | app/vehicle/state |
+| eapi                   | nada                     | app/alert/created |
+
+- Um cliente que publique onde não pode é desligado pelo broker.
+- O client id MQTT de um serviço começa pelo seu username (ex.: ms-obd, ms-obd-publisher). Cada serviço só tem
+  acesso às suas filas de subscrição (mqtt-subscription-{clientId}qos1).
+
+Criação dos utilizadores: o serviço rabbitmq-init do docker-compose cria-os no arranque, com as permissões, a
+partir do .env da raiz:
+  - serviços: MQTT_MS_OBD_USER e _PASSWORD, MQTT_MS_ALERTS_USER e _PASSWORD, MQTT_EAPI_USER e _PASSWORD;
+  - dispositivos: MQTT_DEVICES, pares deviceId:palavra-passe separados por vírgulas (palavras-passe sem "," nem
+    ":"; um deviceId não pode ser admin, ms-obd, ms-alerts nem eapi).
+Emparelhar um dispositivo na app não cria o utilizador no broker: o dispositivo tem de estar no MQTT_DEVICES.
 
 == 2. Resumo ==
 | Tópico                   | Publica                      | Subscreve                          | QoS | Sessão do subscritor |
 |--------------------------|------------------------------|------------------------------------|-----|----------------------|
 | obd/telemetry/{deviceId} | Dispositivo OBD (simulador)  | Microserviço OBD                   | 1   | persistente          |
 | app/vehicle/state        | Microserviço OBD             | Microserviço Manutenção e Alertas  | 1   | persistente          |
-| app/alert/created        | Microserviço Manutenção e Al.| EAPI Web (todas as instâncias)     | 1   | temporária           |
+| app/alert/created        | Microserviço Manutenção e Al.| EAPI Web (um só ouvinte)           | 1   | temporária           |
 
 - QoS 1 = entregue pelo menos uma vez; repetições são inofensivas (km nunca desce e POST /alerts dá 409).
 - Sessão persistente (clean session = false): se o microserviço estiver em baixo, o broker guarda as mensagens.
 - A EAPI usa sessão temporária: um alerta perdido com a EAPI em baixo continua visível em GET /alerts.
-- Fase 3: uma instância de cada microserviço (duas instâncias leriam a mesma mensagem duas vezes). A EAPI pode
-  ter várias instâncias: todas recebem todos os alertas e cada uma envia aos utilizadores ligados a ela.
+- Fase 3: uma instância de cada microserviço (duas instâncias leriam a mesma mensagem duas vezes). O mesmo vale
+  para o ouvinte de app/alert/created da EAPI (processo eapi-alerts-listener): as ligações WebSocket dos browsers
+  estão no Reverb, que é central; com dois ouvintes, cada alerta seria enviado duas vezes. A API REST da EAPI
+  pode ter várias instâncias, porque não ouve o broker.
 - Nenhuma mensagem é retida (retain = false).
 
 == 3. obd/telemetry/{deviceId} ==
@@ -69,9 +95,23 @@ Publicado só quando a km do veículo sobe.
 Regra no Microserviço Manutenção e Alertas:
   se nextAlertKm != null e nextAlertKm - km <= 1000:
       GET /parts?vehicleId={vehicleId}&kmRemainingLte=1000&openAlert=false
-      por cada peça: POST /alerts (type MANUTENCAO, trigger KM, partId, targetKm = nextKm,
-                     kmRemaining, title = nome da peça) e publica app/alert/created
+      por cada peça: POST /alerts (vehicleId, type MANUTENCAO, trigger KM, partId, targetKm = nextKm,
+                     title = nome da peça) e publica app/alert/created com a resposta 201 (traz o
+                     kmRemaining calculado pela SAPI)
   senão: nada.
+
+Validação do estado recebido (o que não cumprir é descartado e registado em log, sem chamar a SAPI):
+  S1  JSON objeto válido.
+  S2  vehicleId é um UUID.
+  S3  km é um inteiro >= 0 e nextAlertKm é um inteiro >= 0 ou null.
+      Campos extra (userId, previousKm, readAt) são ignorados: o userId vem na resposta do POST /alerts.
+Falhas ao criar os alertas:
+  - Cada peça é tratada à parte: uma peça que falhe não impede as outras.
+  - POST /alerts com 409 (já há alerta aberto): ignora, sem publicar.
+  - Qualquer outra falha (SAPI em baixo, 5xx, publicação falhada): fica em log e o processo continua.
+    Não há fila de repetição: o broker já recebeu a confirmação (PUBACK) quando a mensagem foi entregue. O
+    estado seguinte repete a regra e recupera o alerta, porque a peça continua sem alerta aberto
+    (openAlert=false) e criar de novo é inofensivo (409).
 
 == 5. app/alert/created ==
 Publicado depois de cada POST /alerts com sucesso (201), tanto por km como pela tarefa diária.
@@ -91,10 +131,28 @@ Publicado depois de cada POST /alerts com sucesso (201), tanto por km como pela 
   "createdAt": "2026-11-22T21:51:01Z"
 }
 
+- O payload constrói-se a partir da resposta 201 da SAPI: alertId é o id do Alert; status e closedAt não se
+  publicam; os restantes campos são iguais.
 - userId é obrigatório: a EAPI usa-o para escolher o canal do WebSocket (canal privado users.{userId} no
   Laravel Reverb). Por isso a SAPI Veículos v8 passou a devolver userId no Alert (o microserviço não precisa
   de outro pedido para os alertas por data).
-- A EAPI não guarda nada: reencaminha o payload para o browser, que atualiza a lista e o contador.
+- A EAPI não guarda nada: reencaminha o alerta para o browser, que atualiza a lista e o contador.
+
+Lado da EAPI Web (comando alerts:listen, serviço eapi-alerts-listener):
+- Liga-se como utilizador eapi, com client id a começar por "eapi" (ex.: eapi-alerts-listener), sessão
+  temporária (clean session = true) e QoS 1 em app/alert/created.
+- Validação (o que não cumprir é descartado e registado em log; não há resposta a ninguém):
+    A1  JSON objeto válido.
+    A2  alertId e userId são UUID.
+  Os restantes campos já foram construídos pelo ms-alerts a partir da resposta da SAPI: a EAPI não os revalida.
+- Envio ao browser (Laravel Reverb): canal privado users.{userId}; nome do evento alert.created; corpo = o alerta
+  na mesma forma do GET /alerts (Alert do eapi-web.yaml): alertId passa a id, e a EAPI acrescenta
+  status = "ABERTO" e closedAt = null; os restantes campos seguem como estão (userId não vai ao browser).
+- Falhas: se o Reverb estiver em baixo ou recusar o envio, fica em log e o processo continua. Não há repetição:
+  o alerta continua visível no GET /alerts.
+- O evento mostra o alerta como estava quando foi criado. Se for fechado depois (ex.: ao registar a manutenção),
+  o browser só o descobre ao voltar a pedir o GET /alerts.
+- Como o browser se liga: ver a descrição do eapi-web.yaml (autorização em POST /broadcasting/auth).
 
 == 6. Tarefa diária (Microserviço Manutenção e Alertas, sem tópico de entrada) ==
 Laravel scheduler, uma vez por dia (ex.: 08:00):
@@ -115,16 +173,17 @@ configurado por variáveis de ambiente. No Docker, cada variável lê-se do .env
 |               |                   |                       | - ou _, as mesmas regras da SAPI)                    |
 | MQTT_HOST     | (fixo no compose) | rabbitmq              | endereço do broker                                   |
 | MQTT_PORT     | (fixo no compose) | 1883                  | 1883 sem TLS; com 8883 o TLS liga-se sozinho         |
-| MQTT_USERNAME | OBD_MQTT_USERNAME | RABBITMQ_DEFAULT_USER | utilizador MQTT; sem ele, o simulador usa o deviceId |
-|               |                   |                       | (o previsto na secção 1)                             |
-| MQTT_PASSWORD | OBD_MQTT_PASSWORD | RABBITMQ_DEFAULT_PASS | palavra-passe MQTT                                   |
+| MQTT_USERNAME | OBD_MQTT_USERNAME | o deviceId            | utilizador MQTT; deixar vazio (secção 1)             |
+| MQTT_PASSWORD | OBD_MQTT_PASSWORD | (nenhum)              | palavra-passe do dispositivo, igual à que está no    |
+|               |                   |                       | MQTT_DEVICES                                         |
 | START_KM      | OBD_START_KM      | 68420                 | km inicial: igual à km do veículo na app             |
 | INTERVAL_S    | OBD_INTERVAL_S    | 5                     | segundos entre leituras                              |
 | SPEED_FACTOR  | OBD_SPEED_FACTOR  | 1                     | multiplica os km (1 = real; 200 para a demo chegar   |
 |               |                   |                       | aos 1000 km do alerta em poucos minutos)             |
 | MODE          | OBD_MODE          | normal                | normal, invalid-km ou bad-payload (ver abaixo)       |
 
-Até o broker ter um utilizador por dispositivo, o compose liga o simulador com o utilizador admin do RabbitMQ.
+O OBD_DEVICE_ID tem de estar no MQTT_DEVICES (secção 1) com a mesma palavra-passe do OBD_MQTT_PASSWORD, senão
+o broker recusa a ligação.
 
 Arrancar (na raiz do projeto; não arranca com o "docker compose up" normal, por causa do perfil "simulator"):
   docker compose --profile simulator up obd-simulator

@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Contract paths have no /api prefix (e.g. /health, /users).
         apiPrefix: '',
     )
+    // POST /broadcasting/auth (authorizes the private WebSocket channels). It needs a valid JWT, not a session.
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['middleware' => ['auth.jwt']])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'auth.jwt' => AuthenticateJwt::class,

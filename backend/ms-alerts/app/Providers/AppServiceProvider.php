@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Clients\PhpMqttPublisher;
+use App\Contracts\MqttPublisherInterface;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -11,7 +13,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Nos testes substitui-se esta ligação por um fake, para não precisar de broker.
+        $this->app->singleton(MqttPublisherInterface::class, PhpMqttPublisher::class);
     }
 
     /**

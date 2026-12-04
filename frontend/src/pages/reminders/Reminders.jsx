@@ -10,7 +10,7 @@ import './reminders.css'
 
 // Figma: "26 Alertas e lembretes" e "26 Alertas e lembretes — Lembrete em atraso"
 // Dados: GET /vehicles/{id}/deadlines (prazos PENDENTE de IUC, SEGURO e INSPECAO) e `nextService` do veículo (GET /vehicles)
-// GET /alerts (ainda sem rota na EAPI Web) só é usado no painel; aqui os lembretes saem dos prazos e da próxima manutenção
+// Esta página não usa o GET /alerts: os lembretes saem dos prazos e da próxima manutenção
 
 const TYPE_FILTERS = [['', 'Todos os lembretes'], ['INSPECAO', 'Inspeção'], ['SEGURO', 'Seguro'], ['IUC', 'IUC'], ['MANUTENCAO', 'Manutenção']]
 const DEADLINE_TEXT = {
@@ -33,13 +33,13 @@ function remindersOf(vehicle, deadlines = []) {
     .map((d) => ({ key: d.id, kind: d.type, dueDate: d.dueDate, days: daysUntil(d.dueDate), vehicle }))
     .sort((a, b) => a.days - b.days)
   const next = vehicle.nextService
-  if (next) items.push({ key: `km-${vehicle.id}`, kind: 'MANUTENCAO', targetKm: next.targetKm, kmRemaining: next.kmRemaining, vehicle })
+  if (next) items.push({ key: `km-${vehicle.id}`, kind: 'MANUTENCAO', partName: next.partName, targetKm: next.targetKm, kmRemaining: next.kmRemaining, vehicle })
   return items
 }
 
 const summaryOf = (items) => {
   if (!items.length) return 'Sem alertas previstos'
-  const parts = items.map((i) => (i.kind === 'MANUTENCAO' ? `manutenção aos ${formatKm(i.targetKm)}` : `${DEADLINE_TEXT[i.kind].short} (${shortDate(i.dueDate)})`))
+  const parts = items.map((i) => (i.kind === 'MANUTENCAO' ? `${i.partName} aos ${formatKm(i.targetKm)}` : `${DEADLINE_TEXT[i.kind].short} (${shortDate(i.dueDate)})`))
   const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}` : parts[0]
   return `${plural(items.length, 'alerta previsto', 'alertas previstos')}: ${text}`
 }
@@ -49,7 +49,9 @@ function Row({ item }) {
   const isKm = kind === 'MANUTENCAO'
   const late = !isKm && item.days < 0
   const name = `${vehicle.brand} ${vehicle.model} · ${formatPlateDots(vehicle.plate)}`
-  const action = isKm ? { title: 'Próxima manutenção', action: 'Registar manutenção', to: '/manutencao/nova' } : DEADLINE_TEXT[kind]
+  const action = isKm ? { title: `Próxima manutenção: ${item.partName}`, action: 'Registar manutenção', to: '/manutencao/nova' } : DEADLINE_TEXT[kind]
+  // Negativo: a peça já passou os km previstos
+  const kmText = item.kmRemaining < 0 ? `Em atraso há ${formatKm(-item.kmRemaining)}` : `Faltam ${formatKm(item.kmRemaining)}`
   const when = late ? `Em atraso há ${plural(-item.days, 'dia', 'dias')}` : item.days === 0 ? 'Hoje' : `Em ${plural(item.days, 'dia', 'dias')}`
   return (
     <li className="rem-row">
@@ -62,7 +64,7 @@ function Row({ item }) {
             : <span className={`mon-badge ${late ? 'rem-tag--late' : 'mon-badge--warn'}`}>{when}</span>}
         </div>
         <h3>{action.title}</h3>
-        <p>{name}{isKm && item.kmRemaining != null ? ` · Faltam ${formatKm(item.kmRemaining)}` : ''}</p>
+        <p>{name}{isKm && item.kmRemaining != null ? ` · ${kmText}` : ''}</p>
       </div>
       <div className="rem-row__when">
         <small>{isKm ? 'Km previstos' : 'Data limite'}</small>

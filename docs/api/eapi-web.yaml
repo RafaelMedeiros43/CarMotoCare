@@ -2,13 +2,29 @@
 openapi: 3.0.3
 info:
   title: CarMotoCare — EAPI Web
-  version: 7.0.0
+  version: 7.1.0
   description: 'Experience API usada pela Web App (React, PWA). Autenticação por JWT (Bearer). Fala diretamente
-    com as SAPIs. 29 operações.
+    com as SAPIs. 29 operações de negócio, mais a autorização do canal WebSocket (POST /broadcasting/auth).
 
 
-    Os alertas novos chegam ao browser por WebSocket (reencaminhados do broker MQTT); o WebSocket não faz parte
-    deste contrato REST.
+    Alertas em tempo real (WebSocket, Laravel Reverb). Os alertas novos chegam ao browser por WebSocket
+    (reencaminhados do broker MQTT, ver docs/mqtt/mqtt-contract.md, secção 5). Como ligar:
+
+    - Servidor: o Reverb, atrás do Nginx no mesmo endereço do site, em /app (ex.: ws://localhost:8000/app/{chave}).
+    Protocolo Pusher; a chave é a REVERB_APP_KEY do .env (pública, vai para o JavaScript do browser).
+
+    - Autorização: o canal é privado. Com o laravel-echo, usar broadcaster "reverb", authEndpoint
+    "/api/broadcasting/auth" e o cabeçalho "Authorization: Bearer <jwt>"; a EAPI devolve a assinatura só se o
+    utilizador do token for o dono do canal (POST /broadcasting/auth).
+
+    - Canal: private-users.{userId} (no Echo: echo.private(`users.${userId}`), onde userId é o id de GET /users/me).
+
+    - Evento: alert.created (no Echo, com o ponto à frente: .listen(''.alert.created'', ...)). O corpo é um Alert
+    (schema abaixo), igual a um item de GET /alerts: status ABERTO e closedAt nulo.
+
+    - O evento é o alerta como estava ao ser criado: não há evento de fecho; para ver os alertas fechados, ou os
+    que perdeu com a ligação caída, voltar a pedir GET /alerts. Pode haver o mesmo alerta mais de uma vez: ignorar
+    os que já tem pelo id.
 
 
     Itens marcados PRESSUPOSTO não estão fixados no PDF v7 e devem ser confirmados.'
@@ -636,6 +652,7 @@ paths:
       - Peças
       summary: Alterar intervalo e referência de uma peça
       operationId: updatePart
+      description: Se o intervalo ou o último serviço mudarem de facto, o alerta aberto da peça é fechado.
       parameters:
       - $ref: '#/components/parameters/VehicleId'
       - $ref: '#/components/parameters/PartId'
@@ -664,8 +681,9 @@ paths:
       - Alertas
       summary: Listar alertas de todos os meus veículos
       operationId: listAlerts
-      description: 'Sem filtros no servidor (tipo, período e veículo no browser). Não existe endpoint para fechar
-        alertas: fecham-se ao registar custo de IUC/seguro, manutenção que atualize a peça, ou inspeção.'
+      description: 'Os mais recentes primeiro. Sem filtros no servidor (tipo, período e veículo no browser). Não
+        existe endpoint para fechar alertas: fecham-se ao registar custo de IUC/seguro, manutenção que atualize a
+        peça ou inspeção, ou ao alterar o intervalo ou o último serviço da peça.'
       responses:
         '200':
           description: Alertas
@@ -677,6 +695,47 @@ paths:
                   $ref: '#/components/schemas/Alert'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /broadcasting/auth:
+    post:
+      tags:
+      - Alertas
+      summary: Autorizar a subscrição do canal WebSocket do utilizador
+      operationId: authorizeBroadcastChannel
+      description: 'Chamado pelo laravel-echo antes de subscrever um canal privado (ver a descrição geral). Só
+        autoriza o canal private-users.{userId} do próprio utilizador do token. Não é um endpoint de negócio e
+        não conta nas 29 operações.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+              - socket_id
+              - channel_name
+              properties:
+                socket_id:
+                  type: string
+                  example: '123456.7890123'
+                  description: Identificador da ligação, dado pelo Reverb.
+                channel_name:
+                  type: string
+                  example: private-users.9b2d7e14-1c3a-4f5e-8a90-6d4c2b1e7f03
+      responses:
+        '200':
+          description: Subscrição autorizada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  auth:
+                    type: string
+                    example: 'chave:assinatura'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /workshops:
     get:
       tags:
@@ -943,6 +1002,12 @@ components:
             $ref: '#/components/schemas/Problem'
     Unauthorized:
       description: Token ausente ou inválido.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Canal de outro utilizador.
       content:
         application/problem+json:
           schema:

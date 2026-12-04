@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AlertController;
 use App\Http\Controllers\DeadlineController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\MaintenanceController;
@@ -26,6 +27,9 @@ Route::middleware('auth.jwt')->group(function () {
 
     Route::get('/vehicles', [VehicleController::class, 'index']);
     Route::post('/vehicles', [VehicleController::class, 'store']);
+
+    // Alerts of every vehicle of the user.
+    Route::get('/alerts', [AlertController::class, 'index']);
 
     // whereUuid: an id that is not a UUID is a 404 and never reaches the sapi-vehicles.
     Route::whereUuid(['vehicleId', 'maintenanceId', 'partId'])->group(function () {

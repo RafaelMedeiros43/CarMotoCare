@@ -212,6 +212,16 @@ class SapiVehiclesClient
         return $this->send($userId, fn (PendingRequest $http) => $http->get($path))->json() ?? [];
     }
 
+    /**
+     * GET /alerts: the alerts of every vehicle of the user, newest first
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function listAlerts(string $userId): array
+    {
+        return $this->send($userId, fn (PendingRequest $http) => $http->get('/alerts'))->json() ?? [];
+    }
+
     private function obdDevicePath(string $vehicleId): string
     {
         return $this->vehiclePath($vehicleId).'/obd-device';
