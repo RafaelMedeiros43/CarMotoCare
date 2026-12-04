@@ -13,10 +13,9 @@ app/alert/created; a EAPI Web notifica o utilizador por WebSocket. Como essas pe
 o nextAlertKm seguinte avança para a próxima peça e não há alertas repetidos.
 
 A2) Criação de alerta por data (tarefa diária)
-Uma vez por dia, o microsserviço consulta os prazos pendentes (GET /deadlines), as inspeções a vencer
-(GET /inspections) e as peças com data prevista próxima (GET /parts?dueWithinDays), cria os alertas em falta e
-publica app/alert/created. A mesma tarefa repete a verificação das peças por km, para os veículos parados cujo
-intervalo foi alterado.
+Uma vez por dia, o microsserviço consulta os prazos pendentes de IUC, seguro e inspeção (GET /deadlines) e as
+peças com data prevista próxima (GET /parts?dueWithinDays), cria os alertas em falta e publica app/alert/created.
+A mesma tarefa repete a verificação das peças por km, para os veículos parados cujo intervalo foi alterado.
 
 B) Consulta de alertas
 O utilizador vê todos os alertas, vindos da SAPI Veículos através da EAPI Web (GET /alerts).

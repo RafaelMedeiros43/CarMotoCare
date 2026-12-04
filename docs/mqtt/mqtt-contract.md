@@ -155,12 +155,35 @@ Lado da EAPI Web (comando alerts:listen, serviço eapi-alerts-listener):
 - Como o browser se liga: ver a descrição do eapi-web.yaml (autorização em POST /broadcasting/auth).
 
 == 6. Tarefa diária (Microserviço Manutenção e Alertas, sem tópico de entrada) ==
-Laravel scheduler, uma vez por dia (ex.: 08:00):
-  - GET /deadlines?dueBefore=hoje+30d (IUC, seguro, inspeção) -> POST /alerts (trigger DATA, deadlineId, dueDate)
-  - GET /parts?dueWithinDays=30&openAlert=false              -> POST /alerts (trigger DATA, partId)
-  - GET /parts?kmRemainingLte=1000&openAlert=false           -> POST /alerts (trigger KM)  [verificação de segurança]
-  Cada 201 publica app/alert/created; cada 409 é ignorado.
-  (Os 30 dias de antecedência são um valor proposto: confirmar.)
+Comando alerts:daily, corrido pelo Laravel scheduler (serviço ms-alerts-scheduler, schedule:work) uma vez por
+dia às ALERTS_DAILY_AT (08:00 por defeito) no fuso ALERTS_TIMEZONE (Atlantic/Azores por defeito), e também
+sempre que o serviço arranca, para não perder o dia em que o servidor esteve desligado. Pode correr-se à mão:
+  docker compose exec ms-alerts php artisan alerts:daily
+N = ALERT_DAYS_AHEAD (30 por defeito); "hoje" é a data UTC do ms-alerts.
+
+  1. Prazos: GET /deadlines?dueBefore={hoje + N dias}
+     por cada prazo: POST /alerts (vehicleId, type = tipo do prazo, trigger DATA, deadlineId,
+                     dueDate = dueDate do prazo, title = "IUC", "Seguro" ou "Inspeção")
+  2. Peças por data: GET /parts?dueWithinDays={N}&openAlert=false
+     por cada peça: POST /alerts (vehicleId, type MANUTENCAO, trigger DATA, partId, dueDate = nextDate,
+                    title = nome da peça), sem targetKm, mesmo que a peça também tenha limite em km
+  3. Peças por km (verificação de segurança): GET /parts?kmRemainingLte={ALERT_KM_THRESHOLD}&openAlert=false
+     por cada peça: o mesmo POST /alerts da secção 4 (trigger KM, targetKm = nextKm).
+     Serve para os veículos parados (não publicam estados) e para os estados perdidos quando a SAPI falhou.
+
+Cada 201 publica app/alert/created (secção 5); cada 409 é ignorado, sem publicar. O 409 é normal: o GET /deadlines
+devolve também os prazos que já têm alerta aberto, e uma peça só tem um alerta aberto, seja qual for o gatilho (R1).
+Não se usa o GET /inspections: o GET /deadlines já traz os prazos de inspeção e o userId vem na resposta do POST.
+
+Uma resposta da SAPI que não seja uma lista com os campos que o POST usa é descartada inteira e fica em log
+(como o GET /parts da secção 4).
+
+Falhas:
+  - Os três blocos são independentes: um GET que falhe não impede os outros.
+  - Cada prazo ou peça é tratado à parte, como na secção 4.
+  - Qualquer falha (SAPI em baixo, 5xx, publicação falhada) fica em log e a tarefa continua. Não há repetição
+    dentro do dia: a execução seguinte recupera os alertas em falta (criar de novo é inofensivo, 409).
+  - No fim, o comando regista quantos alertas criou, quantos já estavam abertos (409) e quantas falhas houve.
 
 == 7. Simulador OBD (PHP) ==
 Código em obd-simulator/simulator.php (PHP com a biblioteca php-mqtt/client). Faz de dispositivo OBD: publica

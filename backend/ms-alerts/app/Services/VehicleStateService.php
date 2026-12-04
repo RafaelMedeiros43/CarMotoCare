@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Clients\VehiclesApiClient;
-use App\Contracts\MqttPublisherInterface;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use JsonException;
@@ -17,12 +16,9 @@ use Throwable;
  */
 final class VehicleStateService
 {
-    /** Campos do Alert da SAPI que não vão no app/alert/created. */
-    private const NOT_PUBLISHED = ['id', 'status', 'closedAt'];
-
     public function __construct(
         private readonly VehiclesApiClient $vehicles,
-        private readonly MqttPublisherInterface $publisher,
+        private readonly AlertPublisher $alerts,
     ) {}
 
     /**
@@ -53,47 +49,10 @@ final class VehicleStateService
             return;
         }
 
+        // Cada peça é tratada à parte (o AlertPublisher não lança exceções): uma falha não impede as seguintes.
         foreach ($parts as $part) {
-            $this->alertPart($state['vehicleId'], $part);
+            $this->alerts->partByKm($state['vehicleId'], $part['id'], $part['name'], $part['nextKm']);
         }
-    }
-
-    /**
-     * Cada peça é tratada à parte: uma falha aqui não impede as peças seguintes.
-     *
-     * @param  array{id: string, name: string, nextKm: int}  $part
-     */
-    private function alertPart(string $vehicleId, array $part): void
-    {
-        try {
-            $alert = $this->vehicles->createKmAlert($vehicleId, $part['id'], $part['name'], $part['nextKm']);
-
-            if ($alert === null) {
-                // 409: já há um alerta aberto para a peça, que já foi anunciado.
-                return;
-            }
-
-            $this->publisher->publish(
-                (string) config('mqtt.topics.alert_created', 'app/alert/created'),
-                json_encode($this->payload($alert), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-                1,
-                false,
-            );
-        } catch (Throwable $e) {
-            Log::error(
-                sprintf('Falha ao criar ou publicar o alerta da peça: %s', $e->getMessage()),
-                ['vehicleId' => $vehicleId, 'partId' => $part['id'], 'exception' => $e::class],
-            );
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $alert  resposta 201 da SAPI
-     * @return array<string, mixed>
-     */
-    private function payload(array $alert): array
-    {
-        return ['alertId' => $alert['id']] + array_diff_key($alert, array_flip(self::NOT_PUBLISHED));
     }
 
     /**
