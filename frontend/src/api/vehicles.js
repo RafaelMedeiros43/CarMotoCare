@@ -100,5 +100,5 @@ export const getInspection = (vehicleId, inspectionId) => request(`/vehicles/${v
 export const createInspection = (vehicleId, data) => request(`/vehicles/${vehicleId}/inspections`, { method: 'POST', body: data })
 
 // POST /vehicles/{id}/expenses (pagar IUC ou seguro) => 201 Expense.
-// Corpo (ExpenseCreate): { category: 'IUC'|'SEGURO', date, amount (> 0), description?, validUntil } (rota ainda não existe na EAPI Web)
+// Corpo (ExpenseCreate): { category: 'IUC'|'SEGURO', date, amount (> 0), description?, validUntil }
 export const payExpense = (vehicleId, data) => request(`/vehicles/${vehicleId}/expenses`, { method: 'POST', body: data })
