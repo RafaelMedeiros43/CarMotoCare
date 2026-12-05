@@ -175,6 +175,21 @@ $cases = [
     ],
 ];
 
+// A ponte do Elasticsearch é opcional: sem palavra-passe no .env o rabbitmq-init não a cria.
+if (getenv('MQTT_ELASTIC_PASSWORD')) {
+    $bridge = new Account('elastic-bridge', getenv('MQTT_ELASTIC_PASSWORD'));
+
+    array_push(
+        $cases,
+        ["elastic-bridge subscreve {$telemetry}", true, fn () => delivered($admin, $own, $bridge, $telemetry)],
+        ["elastic-bridge subscreve {$state}", true, fn () => delivered($admin, $state, $bridge, $state)],
+        ["elastic-bridge subscreve {$alert}", true, fn () => delivered($admin, $alert, $bridge, $alert)],
+        ["elastic-bridge publica {$alert}", false, fn () => delivered($bridge, $alert, $admin, $alert)],
+    );
+} else {
+    echo "Sem MQTT_ELASTIC_PASSWORD: os casos do elastic-bridge ficam de fora.\n\n";
+}
+
 $failures = 0;
 
 foreach ($cases as [$description, $expected, $verify]) {

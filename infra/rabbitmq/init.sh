@@ -23,6 +23,11 @@ check_service MQTT_MS_OBD_USER ms-obd "${MQTT_MS_OBD_USER:-}" "${MQTT_MS_OBD_PAS
 check_service MQTT_MS_ALERTS_USER ms-alerts "${MQTT_MS_ALERTS_USER:-}" "${MQTT_MS_ALERTS_PASSWORD:-}"
 check_service MQTT_EAPI_USER eapi "${MQTT_EAPI_USER:-}" "${MQTT_EAPI_PASSWORD:-}"
 
+# A ponte do Elasticsearch é opcional (perfil "elastic"): só se cria se tiver palavra-passe no .env.
+if [ -n "${MQTT_ELASTIC_USER:-}${MQTT_ELASTIC_PASSWORD:-}" ]; then
+    check_service MQTT_ELASTIC_USER elastic-bridge "${MQTT_ELASTIC_USER:-}" "${MQTT_ELASTIC_PASSWORD:-}"
+fi
+
 [ -n "${MQTT_DEVICES:-}" ] || fail "falta no .env a MQTT_DEVICES (deviceId:palavra-passe, ...)"
 
 # Daqui em diante, "$@" é a lista de entradas da MQTT_DEVICES.
@@ -45,7 +50,7 @@ for entry in "$@"; do
     esac
     [ "${#id}" -le 50 ] || fail "MQTT_DEVICES, entrada $n: deviceId com mais de 50 caracteres"
     case $id in
-        admin | guest | ms-obd | ms-alerts | eapi | "${RABBITMQ_DEFAULT_USER:-admin}")
+        admin | guest | ms-obd | ms-alerts | eapi | elastic-bridge | "${RABBITMQ_DEFAULT_USER:-admin}")
             fail "MQTT_DEVICES, entrada $n: '$id' é um nome reservado"
             ;;
     esac
@@ -83,6 +88,14 @@ service_user() { # nome, palavra-passe, regex do que publica, regex do que subsc
 service_user ms-obd "$MQTT_MS_OBD_PASSWORD" '^app\.vehicle\.state$' '^obd\.telemetry\.\*$'
 service_user ms-alerts "$MQTT_MS_ALERTS_PASSWORD" '^app\.alert\.created$' '^app\.vehicle\.state$'
 service_user eapi "$MQTT_EAPI_PASSWORD" '^$' '^app\.alert\.created$'
+if [ -n "${MQTT_ELASTIC_PASSWORD:-}" ]; then
+    # Só observa: lê os três tópicos e não publica em nenhum.
+    service_user elastic-bridge "$MQTT_ELASTIC_PASSWORD" '^$' \
+        '^(obd\.telemetry\.\*|app\.vehicle\.state|app\.alert\.created)$'
+    services="ms-obd, ms-alerts, eapi, elastic-bridge"
+else
+    services="ms-obd, ms-alerts, eapi"
+fi
 
 # Um dispositivo só publica no seu tópico; o broker troca {username} pelo nome de quem está ligado.
 for entry in "$@"; do
@@ -92,4 +105,4 @@ for entry in "$@"; do
     ctl set_topic_permissions "$id" amq.topic '^obd\.telemetry\.{username}$' '^$'
 done
 
-echo "rabbitmq-init: utilizadores prontos (ms-obd, ms-alerts, eapi e $# dispositivo(s))."
+echo "rabbitmq-init: utilizadores prontos ($services e $# dispositivo(s))."
