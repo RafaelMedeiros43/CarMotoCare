@@ -24,7 +24,7 @@ final class VehiclesApiClient
      */
     public function findDevice(string $deviceId): ?array
     {
-        $response = $this->send(fn (): Response => $this->http()->get('/obd-devices/' . rawurlencode($deviceId)));
+        $response = $this->send(fn (): Response => $this->http()->get('/obd-devices/'.rawurlencode($deviceId)));
 
         if ($response->status() === 404) {
             return null;
@@ -55,7 +55,7 @@ final class VehiclesApiClient
     public function getLatestReading(string $vehicleId): array
     {
         $response = $this->send(
-            fn (): Response => $this->http()->get('/vehicles/' . rawurlencode($vehicleId) . '/readings/latest'),
+            fn (): Response => $this->http()->get('/vehicles/'.rawurlencode($vehicleId).'/readings/latest'),
         );
 
         $this->ensureSuccessful($response, 'GET /vehicles/{vehicleId}/readings/latest');
@@ -75,14 +75,14 @@ final class VehiclesApiClient
     /**
      * POST /vehicles/{vehicleId}/readings (schema ReadingCreate)
      *
-     * @param array{deviceId: string, readAt: string, km: int|null, oilTemp: int|float|null, gps: array{latitude: int|float, longitude: int|float}|null} $reading
+     * @param  array{deviceId: string, readAt: string, km: int|null, oilTemp: int|float|null, gps: array{latitude: int|float, longitude: int|float}|null}  $reading
      *
      * @throws VehiclesApiException
      */
     public function createReading(string $vehicleId, array $reading): void
     {
         $response = $this->send(
-            fn (): Response => $this->http()->post('/vehicles/' . rawurlencode($vehicleId) . '/readings', $reading),
+            fn (): Response => $this->http()->post('/vehicles/'.rawurlencode($vehicleId).'/readings', $reading),
         );
 
         $this->ensureSuccessful($response, 'POST /vehicles/{vehicleId}/readings');
@@ -95,7 +95,7 @@ final class VehiclesApiClient
      */
     public function getVehicleKm(string $vehicleId): int
     {
-        $response = $this->send(fn (): Response => $this->http()->get('/vehicles/' . rawurlencode($vehicleId)));
+        $response = $this->send(fn (): Response => $this->http()->get('/vehicles/'.rawurlencode($vehicleId)));
 
         $this->ensureSuccessful($response, 'GET /vehicles/{vehicleId}');
 
@@ -118,7 +118,7 @@ final class VehiclesApiClient
     public function updateMileage(string $vehicleId, int $km): ?array
     {
         $response = $this->send(
-            fn (): Response => $this->http()->put('/vehicles/' . rawurlencode($vehicleId) . '/mileage', ['km' => $km]),
+            fn (): Response => $this->http()->put('/vehicles/'.rawurlencode($vehicleId).'/mileage', ['km' => $km]),
         );
 
         if ($response->status() === 409) {
@@ -155,7 +155,7 @@ final class VehiclesApiClient
     }
 
     /**
-     * @param callable(): Response $request
+     * @param  callable(): Response  $request
      *
      * @throws VehiclesApiException
      */
@@ -165,7 +165,7 @@ final class VehiclesApiClient
             return $request();
         } catch (ConnectionException $e) {
             throw new VehiclesApiException(
-                'Não foi possível contactar a SAPI Veículos: ' . $e->getMessage(),
+                'Não foi possível contactar a SAPI Veículos: '.$e->getMessage(),
                 0,
                 $e,
             );
