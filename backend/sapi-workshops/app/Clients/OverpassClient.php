@@ -57,8 +57,8 @@ final class OverpassClient
      */
     public function search(float $lat, float $lon, float $radiusKm): array
     {
-        // Coordenadas a 2 casas (~1 km) para pesquisas próximas partilharem a cache.
-        $key = sprintf('overpass:%.2f:%.2f:%.0f', $lat, $lon, $radiusKm);
+        // Os mesmos valores da consulta (buildQuery): só a mesma pesquisa reutiliza a cache.
+        $key = sprintf('overpass:%s:%s:%d', $this->coordinate($lat), $this->coordinate($lon), (int) round($radiusKm * 1000));
 
         // Só guarda se a Overpass responder; se der erro, nada fica em cache.
         return Cache::remember(

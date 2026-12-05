@@ -215,3 +215,10 @@
 /* .acct-card tem flex:1 (app.css): em colunas isso colapsava a altura */
 .mnt-interval__side > .acct-card, .mnt-form__side > *, .wk-grid > .acct-card { flex: none; width: auto; }
 .wk-grid > .acct-card { align-self: stretch; }
+
+/* O mapa só tem mosaicos para ~512 px de altura (grelha 5×3 em WorkshopMap.jsx): não estica com a lista
+   (senão aparecia cinzento) e, lado a lado, fica à vista enquanto se desce a lista. */
+.wk-grid > .wk-mapcard { align-self: start; position: sticky; top: 16px; }
+.wk-map { flex: none; height: 500px; min-height: 0; }
+@media (max-width: 1100px) { .wk-grid > .wk-mapcard { position: static; } }
+@media (max-width: 760px) { .wk-map { height: 340px; } }

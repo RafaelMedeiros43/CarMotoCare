@@ -39,7 +39,7 @@ export default function WorkshopMap({ center, results, selectedId, onSelect, onL
       <div className="wk-map__plane" style={{ width: COLS * TILE_SIZE, height: ROWS * TILE_SIZE, marginLeft: -(c.x - tx0 * TILE_SIZE), marginTop: -(c.y - ty0 * TILE_SIZE) }}>
         {tiles.map((t) => (
           <img key={t.key} src={`https://tile.openstreetmap.org/${z}/${t.x}/${t.y}.png`} alt="" width={TILE_SIZE} height={TILE_SIZE}
-            loading="lazy" referrerPolicy="no-referrer" style={{ left: t.left, top: t.top }} draggable="false" />
+            loading="lazy" style={{ left: t.left, top: t.top }} draggable="false" />
         ))}
         <span className="wk-map__here" style={here} title={`Está aqui · ${center.label}`} />
         {results.map((w, i) => (

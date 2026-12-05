@@ -23,6 +23,10 @@ return [
         'url' => env('SAPI_VEHICLES_URL', 'http://sapi-vehicles:8081'),
     ],
 
+    'sapi_workshops' => [
+        'url' => env('SAPI_WORKSHOPS_URL', 'http://sapi-workshops:8083'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

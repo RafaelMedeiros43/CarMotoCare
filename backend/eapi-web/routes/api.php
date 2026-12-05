@@ -13,6 +13,7 @@ use App\Http\Controllers\PartController;
 use App\Http\Controllers\TokenController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VehicleController;
+use App\Http\Controllers\WorkshopController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => ['status' => 'UP']);
@@ -31,6 +32,9 @@ Route::middleware('auth.jwt')->group(function () {
 
     // Alerts of every vehicle of the user.
     Route::get('/alerts', [AlertController::class, 'index']);
+
+    // Workshops near a point (sapi-workshops, OpenStreetMap).
+    Route::get('/workshops', [WorkshopController::class, 'index']);
 
     // whereUuid: an id that is not a UUID is a 404 and never reaches the sapi-vehicles.
     Route::whereUuid(['vehicleId', 'maintenanceId', 'partId', 'inspectionId'])->group(function () {
