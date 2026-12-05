@@ -12,7 +12,7 @@ Alinhado com a arquitetura v17 e a SAPI Veículos v8.
 Autenticação (quem pode entrar): obrigatória, ligações sem utilizador são recusadas. Cada cliente tem o seu
 utilizador RabbitMQ e a sua palavra-passe:
   - um por dispositivo, com username = deviceId;
-  - um por serviço: ms-obd, ms-alerts e eapi;
+  - um por serviço: ms-obd, ms-alerts e eapi, e elastic-bridge (opcional, perfil elastic);
   - o admin serve só para gerir o broker (consola); nenhum serviço nem dispositivo o usa.
 
 Autorização (o que cada um pode fazer): permissões por tópico; o que não está na tabela é recusado.
@@ -23,6 +23,7 @@ Autorização (o que cada um pode fazer): permissões por tópico; o que não es
 | ms-obd                 | app/vehicle/state        | obd/telemetry/+   |
 | ms-alerts              | app/alert/created        | app/vehicle/state |
 | eapi                   | nada                     | app/alert/created |
+| elastic-bridge         | nada                     | obd/telemetry/+, app/vehicle/state, app/alert/created |
 
 - Um cliente que publique onde não pode é desligado pelo broker.
 - O client id MQTT de um serviço começa pelo seu username (ex.: ms-obd, ms-obd-publisher). Cada serviço só tem
@@ -31,8 +32,9 @@ Autorização (o que cada um pode fazer): permissões por tópico; o que não es
 Criação dos utilizadores: o serviço rabbitmq-init do docker-compose cria-os no arranque, com as permissões, a
 partir do .env da raiz:
   - serviços: MQTT_MS_OBD_USER e _PASSWORD, MQTT_MS_ALERTS_USER e _PASSWORD, MQTT_EAPI_USER e _PASSWORD;
+    MQTT_ELASTIC_USER e _PASSWORD só se a palavra-passe estiver preenchida;
   - dispositivos: MQTT_DEVICES, pares deviceId:palavra-passe separados por vírgulas (palavras-passe sem "," nem
-    ":"; um deviceId não pode ser admin, ms-obd, ms-alerts nem eapi).
+    ":"; um deviceId não pode ser admin, ms-obd, ms-alerts, eapi nem elastic-bridge).
 Emparelhar um dispositivo na app não cria o utilizador no broker: o dispositivo tem de estar no MQTT_DEVICES.
 
 == 2. Resumo ==

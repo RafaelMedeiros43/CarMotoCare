@@ -78,7 +78,7 @@ Não há mais nada a ligar no backend:
 | Variável | Por defeito | Descrição |
 |---|---|---|
 | `MQTT_HOST` / `MQTT_PORT` | `rabbitmq` / `1883` | Broker. Com a porta 8883 o TLS liga-se sozinho (`MQTT_USE_TLS`, `MQTT_TLS_CA_FILE`) |
-| `MQTT_USERNAME` / `MQTT_PASSWORD` | — | No compose: `MQTT_ELASTIC_USER/PASSWORD` do `.env`, ou o utilizador do RabbitMQ |
+| `MQTT_USERNAME` / `MQTT_PASSWORD` | — | No compose: `MQTT_ELASTIC_USER/PASSWORD` do `.env` (utilizador `elastic-bridge`, criado pelo `rabbitmq-init`) |
 | `MQTT_CLIENT_ID` | `elastic-bridge` | Tem de ser único no broker |
 | `MQTT_CLEAN_SESSION` | `true` | `false` guarda no broker as mensagens enquanto a ponte está em baixo |
 | `ELASTICSEARCH_URL` | `http://elasticsearch:9200` | |
@@ -106,4 +106,5 @@ python3 elastic-bridge/tests/test_bridge.py
 - O Elasticsearch do compose tem a segurança **desligada** e só escuta em `127.0.0.1`: serve para desenvolvimento. Antes de o expor
   é preciso ligar a segurança (`xpack.security.enabled`), TLS e usar `ELASTIC_API_KEY`.
 - Os documentos têm dados pessoais (`userId`, `vehicleId`, localização GPS). Mantém a retenção curta e não exponhas o Kibana sem autenticação.
-- RNF13 pede MQTT autenticado: em produção, dar à ponte um utilizador RabbitMQ próprio, só com permissão de leitura nos três tópicos.
+- RNF13 pede MQTT autenticado: a ponte entra com o utilizador `elastic-bridge`, que só pode ler os três tópicos e não publica em nenhum.
+  Sem `MQTT_ELASTIC_PASSWORD` no `.env` o utilizador não é criado e o broker recusa a ponte.
