@@ -28,7 +28,7 @@ final class MqttConnectionFactory
         $username = config('mqtt.username');
         $password = config('mqtt.password');
 
-        return (new ConnectionSettings())
+        return (new ConnectionSettings)
             ->setUsername(is_string($username) && $username !== '' ? $username : null)
             ->setPassword(is_string($password) && $password !== '' ? $password : null)
             ->setKeepAliveInterval(30)

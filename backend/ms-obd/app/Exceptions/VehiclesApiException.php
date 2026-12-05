@@ -9,6 +9,4 @@ use RuntimeException;
 /**
  * A SAPI Veículos não respondeu como esperado (timeout, erro HTTP ou resposta inválida).
  */
-final class VehiclesApiException extends RuntimeException
-{
-}
+final class VehiclesApiException extends RuntimeException {}

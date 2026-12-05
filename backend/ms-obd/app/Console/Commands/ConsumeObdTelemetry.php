@@ -36,12 +36,11 @@ final class ConsumeObdTelemetry extends Command
             $this->client = MqttConnectionFactory::client((string) config('mqtt.client_id'));
 
             try {
-                // cleanSession = false: o broker guarda as mensagens enquanto o serviço estiver em baixo.
-                $this->client->connect(MqttConnectionFactory::settings(), false);
-
-                $this->client->subscribe(
-                    $filter,
-                    function (string $topic, string $message) use ($service): void {
+                // O handler tem de estar registado ANTES de ligar e de subscrever. Passado ao subscribe(), a
+                // php-mqtt só o associa depois do SUBACK, mas o broker entrega logo as mensagens que guardou
+                // com o serviço parado; a biblioteca confirma-as (PUBACK) e deita-as fora sem as tratar.
+                $this->client->registerMessageReceivedEventHandler(
+                    function (MqttClient $client, string $topic, string $message) use ($service): void {
                         try {
                             $service->handle($topic, $message);
                         } catch (Throwable $e) {
@@ -51,8 +50,12 @@ final class ConsumeObdTelemetry extends Command
                             );
                         }
                     },
-                    MqttClient::QOS_AT_LEAST_ONCE,
                 );
+
+                // cleanSession = false: o broker guarda as mensagens enquanto o serviço estiver em baixo.
+                $this->client->connect(MqttConnectionFactory::settings(), false);
+
+                $this->client->subscribe($filter, null, MqttClient::QOS_AT_LEAST_ONCE);
 
                 $this->logInfo(sprintf('Ligado ao broker %s:%d; subscrito a %s.', config('mqtt.host'), config('mqtt.port'), $filter));
 

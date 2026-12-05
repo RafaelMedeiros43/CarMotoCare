@@ -70,7 +70,8 @@ V1  JSON válido e deviceId do payload igual ao {deviceId} do tópico.
 V2  readAt não está mais de 1 min no futuro nem tem mais de 24 h.
 V3  km inteiro >= 0; oilTemp entre -40 e 200; latitude -90..90, longitude -180..180.
 V4  Dispositivo emparelhado: GET /obd-devices/{deviceId} na SAPI (404 = descartar).
-V5  Salto de km plausível: aumento <= 250 km/h × tempo desde a leitura anterior (evita valores absurdos).
+V5  Salto de km plausível: aumento <= 250 km/h × tempo desde a leitura anterior + 1 km (evita valores absurdos;
+    o 1 km cobre o arredondamento, porque a km é inteira).
 Depois de validada:
   1. POST /vehicles/{vehicleId}/readings (guarda a leitura, mesmo que a km não tenha subido).
   2. Se km não for null e for maior que a km do veículo: PUT /vehicles/{vehicleId}/mileage.
@@ -228,7 +229,6 @@ Modos de erro (todas as mensagens são inválidas de propósito, para testar as 
   - bad-payload: alterna entre JSON cortado (V1), deviceId diferente do tópico (V1), readAt 1 h no futuro (V2),
                  readAt com 2 dias (V2), e oilTemp e latitude fora dos limites (V3).
 
-Nota (V5): o limite vem de MAX_SPEED_KMH em backend/ms-obd/.env (250 por defeito). Com SPEED_FACTOR alto, usar
-MAX_SPEED_KMH = 200 × SPEED_FACTOR (ex.: SPEED_FACTOR 200 → MAX_SPEED_KMH 40000). Os 120 km/h do simulador
-chegavam, mas os km vão arredondados e o readAt só tem segundos, por isso duas leituras podem ficar a 4 s uma
-da outra. Depois de mudar o valor, reiniciar o ms-obd-consumer.
+Nota (V5): o limite vem de MAX_SPEED_KMH em backend/ms-obd/.env (250 por defeito), que chega até SPEED_FACTOR 2
+(o simulador anda a 120 km/h × SPEED_FACTOR). Acima disso, usar MAX_SPEED_KMH = 200 × SPEED_FACTOR (ex.: SPEED_FACTOR 200 → MAX_SPEED_KMH 40000) e reiniciar
+o ms-obd-consumer.

@@ -28,8 +28,7 @@ final class ObdTelemetryService
     public function __construct(
         private readonly VehiclesApiClient $vehicles,
         private readonly MqttPublisherInterface $publisher,
-    ) {
-    }
+    ) {}
 
     /**
      * Nunca lança exceções: qualquer falha fica em log e o consumidor continua a correr.
@@ -320,7 +319,8 @@ final class ObdTelemetryService
         }
 
         $elapsedSeconds = max(0, $readAtTimestamp - $previousTimestamp);
-        $maxIncrease = (float) config('mqtt.max_speed_kmh', 250) * ($elapsedSeconds / 3600);
+        // + 1 km: a km é inteira, por isso o contador pode subir 1 km mesmo quando o carro andou menos.
+        $maxIncrease = (float) config('mqtt.max_speed_kmh', 250) * ($elapsedSeconds / 3600) + 1;
 
         if ($increase <= $maxIncrease) {
             return true;

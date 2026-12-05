@@ -49,7 +49,7 @@ final class PhpMqttPublisher implements MqttPublisherInterface
             return $this->client;
         }
 
-        $client = MqttConnectionFactory::client(config('mqtt.client_id') . '-publisher');
+        $client = MqttConnectionFactory::client(config('mqtt.client_id').'-publisher');
         $client->connect(MqttConnectionFactory::settings(), true);
 
         return $this->client = $client;
