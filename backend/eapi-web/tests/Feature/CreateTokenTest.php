@@ -73,6 +73,40 @@ class CreateTokenTest extends TestCase
         $this->assertObjectNotHasProperty('email', $claims);
     }
 
+    public function test_token_carries_the_role_of_the_account(): void
+    {
+        Http::fake([self::URL.'/authentications' => Http::response([
+            'userId' => self::USER_ID,
+            'name' => 'Ana Admin',
+            'email' => 'ana@carmotocare.pt',
+            'role' => 'ADMIN',
+        ])]);
+
+        $token = $this->postJson('/auth/tokens', $this->credentials())->assertCreated()->json('accessToken');
+
+        $this->assertSame('ADMIN', JWT::decode($token, new Key(self::SECRET, 'HS256'))->role);
+    }
+
+    public function test_token_role_is_user_when_the_sapi_sends_no_role(): void
+    {
+        $this->fakeValidLogin(); // sem "role" na resposta
+
+        $token = $this->postJson('/auth/tokens', $this->credentials())->json('accessToken');
+
+        $this->assertSame('USER', JWT::decode($token, new Key(self::SECRET, 'HS256'))->role);
+    }
+
+    public function test_token_role_is_user_when_the_sapi_sends_an_unknown_role(): void
+    {
+        Http::fake([self::URL.'/authentications' => Http::response([
+            'userId' => self::USER_ID, 'name' => 'X', 'email' => 'x@carmotocare.pt', 'role' => 'superuser',
+        ])]);
+
+        $token = $this->postJson('/auth/tokens', $this->credentials())->json('accessToken');
+
+        $this->assertSame('USER', JWT::decode($token, new Key(self::SECRET, 'HS256'))->role);
+    }
+
     public function test_token_does_not_validate_with_another_secret(): void
     {
         $this->fakeValidLogin();

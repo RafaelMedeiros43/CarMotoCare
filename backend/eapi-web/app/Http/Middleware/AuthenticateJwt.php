@@ -12,8 +12,9 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Requires "Authorization: Bearer <jwt>". On success the user id from the token is available
  * as $request->attributes->get('userId'); it is the only source of the user id (never the body or URL),
- * and it is what the EAPI sends to the SAPIs as X-User-Id. $request->user() returns the same id
- * (used only by the broadcast channel authorization).
+ * and it is what the EAPI sends to the SAPIs as X-User-Id. The role claim is available as
+ * $request->attributes->get('role') (USER or ADMIN) and is checked by the "admin" middleware.
+ * $request->user() returns the same id (used only by the broadcast channel authorization).
  */
 class AuthenticateJwt
 {
@@ -27,12 +28,14 @@ class AuthenticateJwt
             throw new ProblemException(401, 'Não autenticado', 'Token ausente ou inválido.');
         }
 
-        $userId = $this->jwt->userIdFrom($token);
-        $request->attributes->set('userId', $userId);
+        $claims = $this->jwt->claimsFrom($token);
+
+        $request->attributes->set('userId', $claims['userId']);
+        $request->attributes->set('role', $claims['role']);
 
         // Laravel's channel authorization (POST /broadcasting/auth) asks for $request->user(). There is no user
         // table in the EAPI, so the user is just the id from the token.
-        $request->setUserResolver(fn () => new GenericUser(['id' => $userId]));
+        $request->setUserResolver(fn () => new GenericUser(['id' => $claims['userId']]));
 
         return $next($request);
     }

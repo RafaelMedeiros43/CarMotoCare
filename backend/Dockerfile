@@ -1,6 +1,6 @@
 # Imagem comum aos 6 serviços Laravel (eapi-web, sapis e microserviços).
 # O código não é copiado para a imagem: o docker-compose monta a pasta de cada serviço em /app.
-FROM php:8.4-cli
+FROM php:8.3-cli
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git unzip libpq-dev libzip-dev \

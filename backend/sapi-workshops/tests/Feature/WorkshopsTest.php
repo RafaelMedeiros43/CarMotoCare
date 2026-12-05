@@ -122,9 +122,10 @@ final class WorkshopsTest extends TestCase
         Http::assertSent(function (Request $request): bool {
             $query = $request->data()['data'] ?? '';
 
-            return str_contains($query, 'node[')
-                && str_contains($query, 'way[')
-                && str_contains($query, 'out center;')
+            return str_contains($query, 'nwr["shop"="car_repair"]')
+                && str_contains($query, 'nwr["shop"="motorcycle_repair"]')
+                && str_contains($query, 'nwr["shop"="tyres"]')
+                && str_contains($query, 'out center')
                 && str_contains($query, 'around:10000,');
         });
     }

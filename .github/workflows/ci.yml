@@ -1,0 +1,102 @@
+# Corre sozinho em cada Pull Request e em cada push para main.
+# Só faz merge quando tudo estiver verde. Não precisa de segredos nem de Docker Hub.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 1. Nenhum ficheiro que nunca deve estar no repositório
+  guard:
+    name: Ficheiros proibidos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Procurar .env, vendor, .idea, logs
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)\.env$|(^|/)vendor/|(^|/)node_modules/|(^|/)\.idea/|storage/logs/.*\.log$|\.phpunit\.result\.cache$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::Ficheiros que não devem ir para o GitHub:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "OK: nenhum ficheiro proibido."
+
+  # 2. Testes PHP 8.3 dos 6 serviços (as SAPIs de utilizadores e veículos usam PostgreSQL)
+  php:
+    name: PHPUnit (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [sapi-users, sapi-vehicles, sapi-workshops, ms-obd, ms-alerts, eapi-web]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      PGPASSWORD: postgres
+    defaults:
+      run:
+        working-directory: backend/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, pdo_pgsql, pdo_sqlite, intl, bcmath
+          coverage: none
+      - name: Criar as bases de dados de teste
+        run: |
+          psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE carmotocare_test_users"
+          psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE carmotocare_test_vehicles"
+        working-directory: .
+      - name: Dependências (composer.lock)
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: .env e chave da aplicação
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      - name: Testes
+        run: php artisan test
+
+  # 3. Ponte Python do Elasticsearch (só biblioteca padrão)
+  bridge:
+    name: Testes do bridge.py
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python elastic-bridge/tests/test_bridge.py
+      - name: Sintaxe do bridge.py
+        run: python -m py_compile elastic-bridge/bridge.py
+
+  # 4. O docker-compose.yml é válido (perfil normal, elastic e simulator)
+  compose:
+    name: docker compose config
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar
+        run: |
+          cp .env.example .env
+          docker compose config -q
+          docker compose --profile elastic --profile simulator config -q

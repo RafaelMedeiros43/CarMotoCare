@@ -20,6 +20,7 @@ class MeTest extends TestCase
         'id' => self::USER_ID,
         'name' => 'Miguel Santos',
         'email' => 'miguel@carmotocare.pt',
+        'role' => 'USER',
         'createdAt' => '2026-11-06T10:48:00Z',
     ];
 

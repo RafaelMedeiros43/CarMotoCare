@@ -2,6 +2,7 @@
 
 use App\Exceptions\ProblemRenderer;
 use App\Http\Middleware\AuthenticateJwt;
+use App\Http\Middleware\EnsureAdmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,7 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
     // POST /broadcasting/auth (authorizes the private WebSocket channels). It needs a valid JWT, not a session.
     ->withBroadcasting(__DIR__.'/../routes/channels.php', ['middleware' => ['auth.jwt']])
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['auth.jwt' => AuthenticateJwt::class]);
+        $middleware->alias([
+            'auth.jwt' => AuthenticateJwt::class,
+            'admin' => EnsureAdmin::class,
+        ]);
 
         // Do not trim passwords (the camelCase names of the contract are not in Laravel's default list).
         $middleware->trimStrings(except: ['password', 'currentPassword', 'newPassword']);

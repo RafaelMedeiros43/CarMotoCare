@@ -32,7 +32,7 @@ class ShowAndUpdateUserTest extends TestCase
             ->assertJsonPath('id', $user->id)
             ->assertJsonPath('email', 'miguel@carmotocare.pt');
 
-        $this->assertSame(['id', 'name', 'email', 'createdAt'], array_keys($response->json()));
+        $this->assertSame(['id', 'name', 'email', 'role', 'createdAt'], array_keys($response->json()));
     }
 
     public function test_show_unknown_id_returns_404(): void

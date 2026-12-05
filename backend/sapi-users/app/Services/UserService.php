@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\ProblemException;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -43,6 +44,34 @@ class UserService
         $user = Str::isUuid($id) ? User::find($id) : null;
 
         return $user ?? throw new ProblemException(404, 'Não encontrado', 'A conta não existe.');
+    }
+
+    /**
+     * Lists accounts, newest first, optionally filtered by role and by a text found in the name or e-mail.
+     * Used by the admin endpoints of the EAPI.
+     *
+     * @return array{0: Collection<int, User>, 1: int} the page of users and the total that match the filters
+     */
+    public function list(?string $search, ?string $role, int $limit, int $offset): array
+    {
+        $query = User::query();
+
+        if ($search !== null && $search !== '') {
+            // % and _ typed by the user are literal characters, not wildcards.
+            $like = '%'.addcslashes($search, '\\%_').'%';
+            $query->where(function ($where) use ($like) {
+                $where->where('name', 'ilike', $like)->orWhere('email', 'ilike', $like);
+            });
+        }
+
+        if ($role !== null) {
+            $query->where('role', $role);
+        }
+
+        $total = (clone $query)->count();
+        $users = $query->orderByDesc('created_at')->orderBy('id')->offset($offset)->limit($limit)->get();
+
+        return [$users, $total];
     }
 
     /**

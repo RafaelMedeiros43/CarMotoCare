@@ -45,6 +45,7 @@ tags:
 - name: Peças
 - name: Alertas
 - name: Oficinas
+- name: Administração
 paths:
   /health:
     get:
@@ -776,6 +777,125 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '502':
           $ref: '#/components/responses/BadGateway'
+  /admin/stats:
+    get:
+      tags:
+      - Administração
+      summary: Totais da plataforma (administrador)
+      operationId: adminStats
+      description: Só para administradores (claim `role` = `ADMIN` no JWT; 403 caso contrário). Conta os utilizadores a
+        partir do total (`X-Total-Count`) da SAPI Utilizadores.
+      responses:
+        '200':
+          description: Totais
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStats'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/users:
+    get:
+      tags:
+      - Administração
+      summary: Listar contas (administrador)
+      operationId: adminListUsers
+      description: Mais recentes primeiro. Pesquisa opcional pelo nome ou e-mail (`q`), filtro por papel (`role`) e
+        paginação (`limit`, `offset`). O total vem no cabeçalho `X-Total-Count`. Só para administradores (403 caso
+        contrário). Nunca inclui a palavra-passe.
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+        description: Texto a procurar no nome ou no e-mail (sem distinguir maiúsculas).
+      - name: role
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Role'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Contas (uma página)
+          headers:
+            X-Total-Count:
+              description: Total de contas que cumprem os filtros (sem paginação).
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/users/{userId}:
+    get:
+      tags:
+      - Administração
+      summary: Ver uma conta (administrador)
+      operationId: adminGetUser
+      parameters:
+      - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Conta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/users/{userId}/vehicles:
+    get:
+      tags:
+      - Administração
+      summary: Listar os veículos de uma conta (administrador)
+      operationId: adminListUserVehicles
+      description: Igual a `GET /vehicles`, mas para a conta indicada em vez da do token (a EAPI envia o `userId` do
+        caminho como `X-User-Id` à SAPI Veículos). Só leitura. 404 se a conta não existir.
+      parameters:
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/VehicleTypeQ'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Veículos da conta (uma página)
+          headers:
+            X-Total-Count:
+              description: Total de veículos que cumprem o filtro (sem paginação).
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Vehicle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
   securitySchemes:
     bearerAuth:
@@ -783,6 +903,13 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     VehicleTypeQ:
       name: type
       in: query
@@ -900,6 +1027,12 @@ components:
             $ref: '#/components/schemas/Problem'
     NotFound:
       description: Recurso não encontrado (ou não pertence ao utilizador).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: O token é válido mas a conta não é administradora (claim `role` diferente de `ADMIN`).
       content:
         application/problem+json:
           schema:
@@ -1826,6 +1959,8 @@ components:
         email:
           type: string
           format: email
+        role:
+          $ref: '#/components/schemas/Role'
         createdAt:
           type: string
           format: date-time
@@ -1834,6 +1969,29 @@ components:
       - id
       - name
       - email
+      - role
+    Role:
+      type: string
+      enum:
+      - USER
+      - ADMIN
+      description: Papel da conta. O JWT leva o mesmo valor no claim `role`; só se muda com `php artisan users:role`
+        na SAPI Utilizadores.
+    AdminStats:
+      type: object
+      properties:
+        users:
+          type: object
+          properties:
+            total:
+              type: integer
+            admins:
+              type: integer
+          required:
+          - total
+          - admins
+      required:
+      - users
     UserUpdate:
       type: object
       properties:
