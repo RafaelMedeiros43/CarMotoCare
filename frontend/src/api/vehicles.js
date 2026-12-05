@@ -77,7 +77,7 @@ export const updatePart = (vehicleId, partId, data) =>
 
 //Oficinas 
 // GET /workshops?lat&lon&radiusKm&type&q => Workshop[] { id, name, type 'OFICINA'|'LOJA_PNEUS', address, latitude, longitude,
-//   distanceKm, services[] } já por distância. (Rota ainda não existe na EAPI Web)
+//   distanceKm, services[] } já por distância.
 export function searchWorkshops({ lat, lon, radiusKm, type, q }) {
   const params = new URLSearchParams({ lat, lon })
   if (radiusKm) params.set('radiusKm', radiusKm)

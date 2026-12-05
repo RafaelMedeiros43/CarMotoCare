@@ -168,6 +168,22 @@ final class WorkshopsTest extends TestCase
         });
     }
 
+    public function test_cache_is_only_reused_for_the_same_query(): void
+    {
+        $this->fakeOverpassSuccess();
+
+        $base = '/workshops?lat='.self::LAT.'&lon='.self::LON.'&radiusKm=1.5';
+
+        $this->getJson($base)->assertOk();
+        // Outro raio e outro ponto (~300 m) arredondam para a mesma chave antiga, mas são outra consulta.
+        $this->getJson('/workshops?lat='.self::LAT.'&lon='.self::LON.'&radiusKm=2.4')->assertOk();
+        $this->getJson('/workshops?lat=38.7249&lon='.self::LON.'&radiusKm=1.5')->assertOk();
+        // A mesma pesquisa repetida vem da cache.
+        $this->getJson($base)->assertOk();
+
+        Http::assertSentCount(3);
+    }
+
     public function test_type_filter(): void
     {
         $this->fakeOverpassSuccess();
