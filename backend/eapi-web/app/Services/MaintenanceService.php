@@ -6,7 +6,7 @@ use App\Clients\SapiVehiclesClient;
 use Illuminate\Support\Arr;
 
 /**
- * Maintenance history and expenses of the logged-in user's vehicles. The data and the rules (R7, R8) live in
+ * Maintenance history of the logged-in user's vehicles. The data and the rules (R7, R8) live in
  * the sapi-vehicles; this service only orchestrates. The user id always comes from the JWT.
  */
 class MaintenanceService
@@ -30,7 +30,7 @@ class MaintenanceService
      * A null km is left out so that the SAPI uses the current km of the vehicle.
      *
      * @param  array<string, mixed>  $data  validated body
-     * @return array<string, mixed>  the maintenance plus closedAlertIds
+     * @return array<string, mixed> the maintenance plus closedAlertIds
      */
     public function create(string $userId, string $vehicleId, array $data): array
     {
@@ -56,11 +56,5 @@ class MaintenanceService
     public function update(string $userId, string $vehicleId, string $maintenanceId, array $data): array
     {
         return $this->vehicles->updateMaintenance($userId, $vehicleId, $maintenanceId, Arr::only($data, ['cost', 'notes']));
-    }
-
-    /** @return array<int, array<string, mixed>> */
-    public function expenses(string $userId, string $vehicleId): array
-    {
-        return $this->vehicles->listExpenses($userId, $vehicleId);
     }
 }

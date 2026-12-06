@@ -26,7 +26,7 @@ class ObdDeviceService
     {
         try {
             return DB::transaction(function () use ($vehicleId, $userId, $deviceId, $name) {
-                // The lock makes two pairings of the same vehicle wait for each other.
+                // Not Vehicle::findFor: the lock makes two pairings of the same vehicle wait for each other.
                 $vehicle = Vehicle::query()->ownedBy($userId)->lockForUpdate()->findOrFail($vehicleId);
                 $current = $vehicle->obdDevice;
 

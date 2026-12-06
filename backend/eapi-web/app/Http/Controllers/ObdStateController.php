@@ -13,6 +13,6 @@ class ObdStateController extends Controller
     /** GET /vehicles/{vehicleId}/obd-state (the user id is set by the auth.jwt middleware) */
     public function show(Request $request, string $vehicleId): ObdStateResource
     {
-        return new ObdStateResource($this->states->find($request->attributes->get('userId'), $vehicleId));
+        return new ObdStateResource($this->states->find($request->user()->id, $vehicleId));
     }
 }

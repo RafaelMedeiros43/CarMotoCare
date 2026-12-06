@@ -17,13 +17,13 @@ class MaintenanceController extends Controller
     /** GET /vehicles/{vehicleId}/maintenances */
     public function index(Request $request, string $vehicleId): AnonymousResourceCollection
     {
-        return MaintenanceResource::collection($this->maintenances->list($this->userId($request), $vehicleId));
+        return MaintenanceResource::collection($this->maintenances->list($request->user()->id, $vehicleId));
     }
 
     /** POST /vehicles/{vehicleId}/maintenances */
     public function store(CreateMaintenanceRequest $request, string $vehicleId): JsonResponse
     {
-        $created = $this->maintenances->create($this->userId($request), $vehicleId, $request->validated());
+        $created = $this->maintenances->create($request->user()->id, $vehicleId, $request->validated());
 
         // MaintenanceCreated: the maintenance plus the alerts closed by it.
         return response()->json(
@@ -35,20 +35,14 @@ class MaintenanceController extends Controller
     /** GET /vehicles/{vehicleId}/maintenances/{maintenanceId} */
     public function show(Request $request, string $vehicleId, string $maintenanceId): MaintenanceResource
     {
-        return new MaintenanceResource($this->maintenances->find($this->userId($request), $vehicleId, $maintenanceId));
+        return new MaintenanceResource($this->maintenances->find($request->user()->id, $vehicleId, $maintenanceId));
     }
 
     /** PATCH /vehicles/{vehicleId}/maintenances/{maintenanceId} */
     public function update(UpdateMaintenanceRequest $request, string $vehicleId, string $maintenanceId): MaintenanceResource
     {
         return new MaintenanceResource(
-            $this->maintenances->update($this->userId($request), $vehicleId, $maintenanceId, $request->validated())
+            $this->maintenances->update($request->user()->id, $vehicleId, $maintenanceId, $request->validated())
         );
-    }
-
-    /** The user id set by the auth.jwt middleware: the only source of the user. */
-    private function userId(Request $request): string
-    {
-        return $request->attributes->get('userId');
     }
 }

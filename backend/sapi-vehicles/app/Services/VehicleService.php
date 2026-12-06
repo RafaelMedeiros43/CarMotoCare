@@ -105,6 +105,7 @@ class VehicleService
     public function updateMileage(string $vehicleId, ?string $userId, int $km): array
     {
         return DB::transaction(function () use ($vehicleId, $userId, $km) {
+            // Not Vehicle::findFor: the lock makes two mileage updates of the same vehicle wait for each other.
             $vehicle = Vehicle::query()->ownedBy($userId)->lockForUpdate()->findOrFail($vehicleId);
             $previousKm = $vehicle->km;
 

@@ -16,7 +16,7 @@ class PartController extends Controller
     public function index(Request $request, string $vehicleId): AnonymousResourceCollection
     {
         return PartResource::collection(
-            $this->parts->listForVehicle($request->attributes->get('userId'), $vehicleId)
+            $this->parts->listForVehicle($request->user()->id, $vehicleId)
         );
     }
 
@@ -24,7 +24,7 @@ class PartController extends Controller
     public function update(UpdatePartRequest $request, string $vehicleId, string $partId): PartResource
     {
         return new PartResource(
-            $this->parts->update($request->attributes->get('userId'), $vehicleId, $partId, $request->validated())
+            $this->parts->update($request->user()->id, $vehicleId, $partId, $request->validated())
         );
     }
 }

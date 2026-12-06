@@ -103,6 +103,16 @@ class VehicleService
     }
 
     /**
+     * All the expenses of the vehicle (maintenances, inspections, IUC and insurance), no filters.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function listExpenses(string $userId, string $vehicleId): array
+    {
+        return $this->vehicles->listExpenses($userId, $vehicleId);
+    }
+
+    /**
      * Pays the IUC or insurance of the vehicle and returns it as an expense (POST /expenses).
      *
      * The sapi-vehicles pays a deadline by its id, so the pending deadline of the category is looked up first and

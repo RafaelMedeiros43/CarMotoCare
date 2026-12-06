@@ -17,7 +17,7 @@ class DeadlineController extends Controller
     public function index(Request $request, string $vehicleId): AnonymousResourceCollection
     {
         return DeadlineResource::collection(
-            $this->vehicles->listDeadlines($request->attributes->get('userId'), $vehicleId)
+            $this->vehicles->listDeadlines($request->user()->id, $vehicleId)
         );
     }
 
@@ -25,7 +25,7 @@ class DeadlineController extends Controller
     public function store(CreateDeadlineRequest $request, string $vehicleId): JsonResponse
     {
         $deadline = $this->vehicles->createDeadline(
-            $request->attributes->get('userId'),
+            $request->user()->id,
             $vehicleId,
             $request->validated(),
         );

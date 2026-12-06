@@ -2,11 +2,8 @@
 
 namespace App\Clients;
 
-use App\Exceptions\ProblemException;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Http;
 
 /**
  * HTTP client for the sapi-vehicles System API (docs/api/sapi-vehicles.yaml).
@@ -16,10 +13,13 @@ use Illuminate\Support\Facades\Http;
  * title, detail and field errors, so the browser sees the SAPI's message.
  * Anything else (SAPI down, timeout, 5xx) becomes a 502.
  */
-class SapiVehiclesClient
+class SapiVehiclesClient extends SapiClient
 {
-    /** Statuses the SAPI uses for business errors; they are passed on to the browser as they are. */
-    private const PASSTHROUGH_STATUSES = [400, 404, 409];
+    protected string $config = 'services.sapi_vehicles.url';
+
+    protected array $passthrough = [400, 404, 409];
+
+    protected string $unavailable = 'O serviço de veículos não está disponível. Tente novamente dentro de instantes.';
 
     /**
      * GET /vehicles
@@ -122,7 +122,7 @@ class SapiVehiclesClient
      * POST /vehicles/{vehicleId}/maintenances (the SAPI updates the parts and closes their alerts)
      *
      * @param  array<string, mixed>  $data
-     * @return array<string, mixed>  the maintenance plus closedAlertIds
+     * @return array<string, mixed> the maintenance plus closedAlertIds
      */
     public function createMaintenance(string $userId, string $vehicleId, array $data): array
     {
@@ -282,46 +282,6 @@ class SapiVehiclesClient
     /** @param  callable(PendingRequest): Response  $call */
     private function send(string $userId, callable $call): Response
     {
-        $http = Http::baseUrl(rtrim((string) config('services.sapi_vehicles.url'), '/'))
-            ->acceptJson()
-            ->withHeaders(['X-User-Id' => $userId])
-            ->connectTimeout(2)
-            ->timeout(5);
-
-        try {
-            $response = $call($http);
-        } catch (ConnectionException) {
-            throw $this->unavailable();
-        }
-
-        if ($response->successful()) {
-            return $response;
-        }
-
-        if (in_array($response->status(), self::PASSTHROUGH_STATUSES, true)) {
-            $problem = $response->json();
-            $problem = is_array($problem) ? $problem : [];
-
-            throw new ProblemException(
-                $response->status(),
-                (string) ($problem['title'] ?? 'Erro'),
-                isset($problem['detail']) ? (string) $problem['detail'] : null,
-                is_array($problem['errors'] ?? null) ? $problem['errors'] : [],
-            );
-        }
-
-        // 5xx or an unexpected status: the SAPI is not working as its contract says.
-        report("sapi-vehicles returned an unexpected status {$response->status()}");
-
-        throw $this->unavailable();
-    }
-
-    private function unavailable(): ProblemException
-    {
-        return new ProblemException(
-            502,
-            'Serviço indisponível',
-            'O serviço de veículos não está disponível. Tente novamente dentro de instantes.',
-        );
+        return $this->request($call, ['X-User-Id' => $userId]);
     }
 }

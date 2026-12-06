@@ -60,6 +60,7 @@ class ObdReadingService
      */
     public function latest(string $vehicleId, ?string $userId): ObdReading
     {
+        // Not Vehicle::findFor: it also loads the paired device in the same query.
         $vehicle = Vehicle::query()->ownedBy($userId)->with('obdDevice')->findOrFail($vehicleId);
         $deviceId = $vehicle->obdDevice?->device_id;
 
