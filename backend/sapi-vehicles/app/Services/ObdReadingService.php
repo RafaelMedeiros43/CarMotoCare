@@ -26,7 +26,7 @@ class ObdReadingService
     public function store(string $vehicleId, ?string $userId, array $data): ObdReading
     {
         return DB::transaction(function () use ($vehicleId, $userId, $data) {
-            $vehicle = Vehicle::query()->ownedBy($userId)->findOrFail($vehicleId);
+            $vehicle = Vehicle::findFor($vehicleId, $userId);
             // In UTC because Eloquent sends the date to the database without the offset (Y-m-d H:i:s).
             $readAt = Carbon::parse($data['readAt'])->utc();
 

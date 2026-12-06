@@ -64,7 +64,7 @@ class ObdDeviceService
      */
     public function find(string $vehicleId, ?string $userId): ObdDevice
     {
-        return Vehicle::query()->ownedBy($userId)->findOrFail($vehicleId)->obdDevice()->firstOrFail();
+        return Vehicle::findFor($vehicleId, $userId)->obdDevice()->firstOrFail();
     }
 
     /**

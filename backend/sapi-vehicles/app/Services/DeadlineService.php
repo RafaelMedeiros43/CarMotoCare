@@ -24,7 +24,7 @@ class DeadlineService
      */
     public function listForVehicle(string $vehicleId, ?string $userId = null): Collection
     {
-        $vehicle = $this->findVehicle($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($vehicleId, $userId);
 
         $pending = $vehicle->deadlines()->where('status', 'PENDENTE')->orderBy('due_date')->orderBy('id')->get();
         $paid = $vehicle->deadlines()->where('status', '<>', 'PENDENTE')->orderByDesc('due_date')->orderBy('id')->get();
@@ -39,7 +39,7 @@ class DeadlineService
      */
     public function create(string $vehicleId, ?string $userId, array $data): Deadline
     {
-        $vehicle = $this->findVehicle($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($vehicleId, $userId);
 
         try {
             return DB::transaction(function () use ($vehicle, $data) {
@@ -73,7 +73,7 @@ class DeadlineService
      */
     public function pay(string $vehicleId, string $deadlineId, ?string $userId, array $data): array
     {
-        $vehicle = $this->findVehicle($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($vehicleId, $userId);
 
         return DB::transaction(function () use ($vehicle, $deadlineId, $data) {
             // The lock makes a second payment of the same deadline wait, and then see it already paid (409).
@@ -101,10 +101,7 @@ class DeadlineService
             ])->refresh();
 
             // R1: at most one open alert per deadline.
-            $closedAlertIds = $deadline->alerts()->where('status', 'ABERTO')->pluck('id')->all();
-            if ($closedAlertIds !== []) {
-                Alert::query()->whereIn('id', $closedAlertIds)->update(['status' => 'FECHADO', 'closed_at' => now()]);
-            }
+            $closedAlertIds = Alert::closeOpenAlertsOf('deadline_id', [$deadline->id]);
 
             return [$deadline->refresh(), $next, $closedAlertIds];
         });
@@ -124,13 +121,6 @@ class DeadlineService
             ->orderBy('due_date')
             ->orderBy('id')
             ->get();
-    }
-
-    private function findVehicle(string $vehicleId, ?string $userId): Vehicle
-    {
-        return Vehicle::query()
-            ->when($userId !== null, fn ($q) => $q->where('user_id', $userId))
-            ->findOrFail($vehicleId);
     }
 
     private function pendingExists(): ProblemException

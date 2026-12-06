@@ -27,7 +27,7 @@ class VehicleService
      * Vehicles of a user, oldest first, with nextService data and the open alerts count.
      * Pagination is applied in the query; the total ignores it.
      *
-     * @return array{0: Collection<int, Vehicle>, 1: int}  the page and the total
+     * @return array{0: Collection<int, Vehicle>, 1: int} the page and the total
      */
     public function list(string $userId, ?string $type, int $limit, int $offset): array
     {
@@ -77,13 +77,13 @@ class VehicleService
     /** @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404) */
     public function find(string $vehicleId, ?string $userId = null): Vehicle
     {
-        return $this->withDerivedData($this->findOwned($vehicleId, $userId));
+        return $this->withDerivedData(Vehicle::findFor($vehicleId, $userId));
     }
 
     /** Only the descriptive fields; km and type are never changed here. */
     public function update(string $vehicleId, ?string $userId, array $data): Vehicle
     {
-        $vehicle = $this->findOwned($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($vehicleId, $userId);
 
         try {
             $vehicle->update($this->columns($data, only: ['brand', 'model', 'firstRegistration', 'plate']));
@@ -127,14 +127,7 @@ class VehicleService
     /** Everything that belongs to the vehicle is deleted by the database (R10). */
     public function delete(string $vehicleId, ?string $userId = null): void
     {
-        $this->findOwned($vehicleId, $userId)->delete();
-    }
-
-    private function findOwned(string $vehicleId, ?string $userId): Vehicle
-    {
-        return Vehicle::query()
-            ->when($userId !== null, fn ($q) => $q->where('user_id', $userId))
-            ->findOrFail($vehicleId);
+        Vehicle::findFor($vehicleId, $userId)->delete();
     }
 
     private function withDerivedData(Vehicle $vehicle): Vehicle

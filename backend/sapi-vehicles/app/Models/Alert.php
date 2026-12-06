@@ -50,6 +50,29 @@ class Alert extends Model
             : $this->target_km - $this->vehicle->km);
     }
 
+    /**
+     * Closes the open alerts of the given parts or deadlines (R1: at most one open alert per part or deadline).
+     * Returns the ids of the alerts closed.
+     *
+     * @param  'part_id'|'deadline_id'  $column
+     * @param  array<int, string>  $partOrDeadlineIds
+     * @return array<int, string>
+     */
+    public static function closeOpenAlertsOf(string $column, array $partOrDeadlineIds): array
+    {
+        if ($partOrDeadlineIds === []) {
+            return [];
+        }
+
+        $ids = static::query()->whereIn($column, $partOrDeadlineIds)->where('status', 'ABERTO')->pluck('id')->all();
+
+        if ($ids !== []) {
+            static::query()->whereIn('id', $ids)->update(['status' => 'FECHADO', 'closed_at' => now()]);
+        }
+
+        return $ids;
+    }
+
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class);
