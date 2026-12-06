@@ -33,6 +33,20 @@ class Deadline extends Model
         ];
     }
 
+    /**
+     * Closes this pending deadline (CONCLUIDO) and its open alert (R1: at most one open alert per deadline).
+     * Used by the payment of IUC and SEGURO and by an approved inspection. Returns the ids of the alerts closed.
+     *
+     * @param  array{paid_at: string, amount?: int|float|string, description?: ?string}  $payment
+     * @return array<int, string>
+     */
+    public function conclude(array $payment): array
+    {
+        $this->update(['status' => 'CONCLUIDO'] + $payment);
+
+        return Alert::closeOpenAlertsOf('deadline_id', [$this->id]);
+    }
+
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class);

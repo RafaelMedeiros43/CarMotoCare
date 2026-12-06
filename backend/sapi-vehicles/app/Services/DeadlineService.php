@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Exceptions\ProblemException;
-use App\Models\Alert;
 use App\Models\Deadline;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Collection;
@@ -87,8 +86,7 @@ class DeadlineService
             }
 
             // Paid first: the next one would be a second pending deadline of the type (R2).
-            $deadline->update([
-                'status' => 'CONCLUIDO',
+            $closedAlertIds = $deadline->conclude([
                 'paid_at' => $data['paidAt'],
                 'amount' => $data['amount'],
                 'description' => $data['description'] ?? null,
@@ -99,9 +97,6 @@ class DeadlineService
                 'status' => 'PENDENTE',
                 'due_date' => $data['validUntil'],
             ])->refresh();
-
-            // R1: at most one open alert per deadline.
-            $closedAlertIds = Alert::closeOpenAlertsOf('deadline_id', [$deadline->id]);
 
             return [$deadline->refresh(), $next, $closedAlertIds];
         });

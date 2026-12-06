@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Alert;
 use App\Models\Deadline;
 use App\Models\Inspection;
 use App\Models\Vehicle;
@@ -59,12 +58,10 @@ class InspectionService
      */
     public function create(string $vehicleId, ?string $userId, array $data): array
     {
-        Vehicle::findFor($vehicleId, $userId);
-
-        return DB::transaction(function () use ($vehicleId, $data) {
-            // The lock makes a second inspection of the same vehicle wait for this one, so both never see the same
-            // pending deadline (R2).
-            $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($vehicleId);
+        return DB::transaction(function () use ($vehicleId, $userId, $data) {
+            // Not Vehicle::findFor: the lock makes a second inspection of the same vehicle wait for this one, so both
+            // never see the same pending deadline (R2).
+            $vehicle = Vehicle::query()->ownedBy($userId)->lockForUpdate()->findOrFail($vehicleId);
 
             $approved = $data['result'] === 'APROVADA';
             $validUntil = $approved ? $this->validUntil($vehicle, $data['date']) : null;
@@ -87,13 +84,8 @@ class InspectionService
             if ($isLatestApproved) {
                 $pending = $vehicle->deadlines()->where('type', 'INSPECAO')->where('status', 'PENDENTE')->first();
 
-                if ($pending !== null) {
-                    // Closed first: the next one would be a second pending deadline of the type (R2).
-                    $pending->update(['status' => 'CONCLUIDO', 'paid_at' => $data['date']]);
-
-                    // R1: at most one open alert per deadline.
-                    $closedAlertIds = Alert::closeOpenAlertsOf('deadline_id', [$pending->id]);
-                }
+                // Closed first: the next one would be a second pending deadline of the type (R2).
+                $closedAlertIds = $pending?->conclude(['paid_at' => $data['date']]) ?? [];
 
                 $next = $vehicle->deadlines()->create([
                     'type' => 'INSPECAO',
