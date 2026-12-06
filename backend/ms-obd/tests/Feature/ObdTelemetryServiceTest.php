@@ -73,12 +73,11 @@ final class ObdTelemetryServiceTest extends TestCase
 
         $this->assertSame(TelemetryOutcome::Published, $outcome);
 
-        // Ordem exata: V4, V5, guardar leitura, km atual do veículo, atualizar km.
+        // Ordem exata: V4, V5, guardar leitura, atualizar km.
         $this->assertSame([
             'GET /obd-devices/'.self::DEVICE_ID,
             'GET /vehicles/'.self::VEHICLE_ID.'/readings/latest',
             'POST /vehicles/'.self::VEHICLE_ID.'/readings',
-            'GET /vehicles/'.self::VEHICLE_ID,
             'PUT /vehicles/'.self::VEHICLE_ID.'/mileage',
         ], $this->requests());
 
@@ -413,44 +412,26 @@ final class ObdTelemetryServiceTest extends TestCase
     }
 
     // ---------------------------------------------------------------------------------------------
-    // km igual ou inferior: guarda a leitura, mas não atualiza a km nem publica estado
+    // km igual ou inferior: guarda a leitura, mas não publica estado
     // ---------------------------------------------------------------------------------------------
 
-    /**
-     * @return array<string, array{0: int}>
-     */
-    public static function nonIncreasingKm(): array
+    public function test_equal_km_stores_the_reading_but_publishes_no_state(): void
     {
-        return [
-            'km igual à do veículo' => [9100],
-            'km inferior à do veículo' => [9050],
-        ];
-    }
-
-    #[DataProvider('nonIncreasingKm')]
-    public function test_equal_or_lower_km_stores_the_reading_but_neither_updates_mileage_nor_publishes_state(int $km): void
-    {
+        // Com a mesma km a SAPI responde 200 sem mudar nada (km igual a previousKm).
         $this->fakeSapi([
-            'GET /vehicles/'.self::VEHICLE_ID => [200, self::vehicleBody(9100)],
+            'PUT /vehicles/'.self::VEHICLE_ID.'/mileage' => [200, self::mileageBody(9100, 9100, 10000)],
         ]);
 
-        $outcome = $this->service->handle(self::TOPIC, self::payload(['km' => $km]));
+        $outcome = $this->service->handle(self::TOPIC, self::payload(['km' => 9100]));
 
         $this->assertSame(TelemetryOutcome::Stored, $outcome);
-        $this->assertSame([
-            'GET /obd-devices/'.self::DEVICE_ID,
-            'GET /vehicles/'.self::VEHICLE_ID.'/readings/latest',
-            'POST /vehicles/'.self::VEHICLE_ID.'/readings',
-            'GET /vehicles/'.self::VEHICLE_ID,
-        ], $this->requests());
-        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'PUT');
         $this->assertSame([], $this->publisher->published);
         Log::shouldNotHaveReceived('error');
     }
 
     public function test_conflict_409_on_mileage_does_not_fail_nor_publish_state(): void
     {
-        // A km do veículo mudou entre o GET e o PUT (ou a mensagem QoS 1 foi repetida).
+        // km menor do que a do veículo (R3), por exemplo uma leitura antiga entregue depois de outra mais recente.
         $this->fakeSapi([
             'PUT /vehicles/'.self::VEHICLE_ID.'/mileage' => [409, self::problemBody(409)],
         ]);
@@ -458,7 +439,7 @@ final class ObdTelemetryServiceTest extends TestCase
         $outcome = $this->service->handle(self::TOPIC, self::payload());
 
         $this->assertSame(TelemetryOutcome::Stored, $outcome);
-        Http::assertSentCount(5);
+        Http::assertSentCount(4);
         Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT');
         $this->assertSame([], $this->publisher->published);
         Log::shouldNotHaveReceived('error');
@@ -481,7 +462,6 @@ final class ObdTelemetryServiceTest extends TestCase
             'GET /readings/latest com 500' => [["GET /vehicles/{$vehicle}/readings/latest" => [500, self::problemBody(500)]]],
             'POST /readings com 500' => [["POST /vehicles/{$vehicle}/readings" => [500, self::problemBody(500)]]],
             'POST /readings com 400' => [["POST /vehicles/{$vehicle}/readings" => [400, self::problemBody(400)]]],
-            'GET /vehicles/{id} com 500' => [["GET /vehicles/{$vehicle}" => [500, self::problemBody(500)]]],
             'PUT /mileage com 500' => [["PUT /vehicles/{$vehicle}/mileage" => [500, self::problemBody(500)]]],
             'PUT /mileage com resposta inválida' => [["PUT /vehicles/{$vehicle}/mileage" => [200, ['km' => 9100]]]],
         ];
@@ -557,14 +537,6 @@ final class ObdTelemetryServiceTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private static function vehicleBody(int $km): array
-    {
-        return ['id' => self::VEHICLE_ID, 'userId' => self::USER_ID, 'km' => $km];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
     private static function mileageBody(int $km, int $previousKm, ?int $nextAlertKm): array
     {
         return ['vehicleId' => self::VEHICLE_ID, 'km' => $km, 'previousKm' => $previousKm, 'nextAlertKm' => $nextAlertKm];
@@ -611,7 +583,6 @@ final class ObdTelemetryServiceTest extends TestCase
             ]],
             "GET {$vehicle}/readings/latest" => [200, self::latestReadingBody(null, null)],
             "POST {$vehicle}/readings" => [201, self::latestReadingBody(9100, '2026-11-25T09:59:55Z')],
-            "GET {$vehicle}" => [200, self::vehicleBody(9000)],
             "PUT {$vehicle}/mileage" => [200, self::mileageBody(9100, 9000, 10000)],
         ], $overrides);
 

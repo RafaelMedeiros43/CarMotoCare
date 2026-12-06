@@ -89,29 +89,10 @@ final class VehiclesApiClient
     }
 
     /**
-     * GET /vehicles/{vehicleId} -> km atual do veículo.
+     * PUT /vehicles/{vehicleId}/mileage (schemas MileageUpdate / MileageResult). Com a mesma km a SAPI responde 200
+     * sem mudar nada (km igual a previousKm).
      *
-     * @throws VehiclesApiException
-     */
-    public function getVehicleKm(string $vehicleId): int
-    {
-        $response = $this->send(fn (): Response => $this->http()->get('/vehicles/'.rawurlencode($vehicleId)));
-
-        $this->ensureSuccessful($response, 'GET /vehicles/{vehicleId}');
-
-        $km = $response->json('km');
-
-        if (! is_int($km)) {
-            throw new VehiclesApiException('GET /vehicles/{vehicleId} devolveu uma resposta sem km válida.');
-        }
-
-        return $km;
-    }
-
-    /**
-     * PUT /vehicles/{vehicleId}/mileage (schemas MileageUpdate / MileageResult)
-     *
-     * @return array{km: int, previousKm: int, nextAlertKm: int|null}|null null se a SAPI devolver 409 (km igual ou inferior)
+     * @return array{km: int, previousKm: int, nextAlertKm: int|null}|null null se a SAPI devolver 409 (km menor do que a atual)
      *
      * @throws VehiclesApiException
      */

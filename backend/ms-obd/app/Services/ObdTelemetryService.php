@@ -101,15 +101,11 @@ final class ObdTelemetryService
             return TelemetryOutcome::Stored;
         }
 
-        // 2. Só atualiza a km se esta for maior do que a do veículo.
-        if ($km <= $this->vehicles->getVehicleKm($vehicleId)) {
-            return TelemetryOutcome::Stored;
-        }
-
+        // 2. Atualiza a km do veículo. A SAPI recusa uma km menor (409, R3) e com a mesma km não muda nada.
         $mileage = $this->vehicles->updateMileage($vehicleId, $km);
 
-        if ($mileage === null) {
-            // 409: a km do veículo já é igual ou superior (ex.: leitura repetida por QoS 1).
+        if ($mileage === null || $mileage['km'] === $mileage['previousKm']) {
+            // A km não subiu: menor (409) ou igual (ex.: leitura repetida por QoS 1).
             return TelemetryOutcome::Stored;
         }
 
