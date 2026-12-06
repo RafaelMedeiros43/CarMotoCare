@@ -33,11 +33,11 @@ class AlertService
 
         try {
             return DB::transaction(function () use ($vehicle, $data) {
-                $origin = $data['type'] === 'MANUTENCAO'
+                $origin = $data['type'] === Alert::TYPE_MAINTENANCE
                     ? $this->partFor($vehicle, $data['partId'], $data['trigger'])
                     : $this->pendingDeadline($vehicle, $data['type'], $data['deadlineId']);
 
-                if ($origin->alerts()->where('status', 'ABERTO')->exists()) {
+                if ($origin->alerts()->where('status', Alert::STATUS_OPEN)->exists()) {
                     throw $this->openAlertExists();
                 }
 
@@ -82,7 +82,7 @@ class AlertService
     /**
      * @param  ?string  $userId  if given, the alert must be of a vehicle of this user (otherwise 404)
      */
-    public function find(string $alertId, ?string $userId = null): Alert
+    public function find(?string $userId, string $alertId): Alert
     {
         return $this->visibleTo($userId)->findOrFail($alertId);
     }
@@ -103,10 +103,10 @@ class AlertService
     {
         $part = $vehicle->parts()->findOrFail($partId);
 
-        if ($trigger === 'KM' && $part->interval_km === null) {
+        if ($trigger === Alert::TRIGGER_KM && $part->interval_km === null) {
             throw $this->conflict('Esta peça não tem limite em km.');
         }
-        if ($trigger === 'DATA' && $part->interval_months === null) {
+        if ($trigger === Alert::TRIGGER_DATE && $part->interval_months === null) {
             throw $this->conflict('Esta peça não tem limite em meses.');
         }
 
@@ -117,7 +117,7 @@ class AlertService
     {
         $deadline = $vehicle->deadlines()->where('type', $type)->findOrFail($deadlineId);
 
-        if ($deadline->status !== 'PENDENTE') {
+        if ($deadline->status !== Deadline::STATUS_PENDING) {
             throw $this->conflict('Este prazo já não está pendente.');
         }
 

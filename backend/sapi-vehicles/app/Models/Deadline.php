@@ -14,6 +14,20 @@ class Deadline extends Model
 {
     use HasUuids;
 
+    /** Valores de deadlines.status (enum na base de dados). */
+    public const STATUS_PENDING = 'PENDENTE';
+
+    public const STATUS_CONCLUDED = 'CONCLUIDO';
+
+    /** Valores de deadlines.type. */
+    public const TYPE_IUC = 'IUC';
+
+    public const TYPE_INSURANCE = 'SEGURO';
+
+    public const TYPE_INSPECTION = 'INSPECAO';
+
+    public const TYPES = [self::TYPE_IUC, self::TYPE_INSURANCE, self::TYPE_INSPECTION];
+
     protected $fillable = [
         'vehicle_id',
         'type',
@@ -42,7 +56,7 @@ class Deadline extends Model
      */
     public function conclude(array $payment): array
     {
-        $this->update(['status' => 'CONCLUIDO'] + $payment);
+        $this->update(['status' => self::STATUS_CONCLUDED] + $payment);
 
         return Alert::closeOpenAlertsOf('deadline_id', [$this->id]);
     }

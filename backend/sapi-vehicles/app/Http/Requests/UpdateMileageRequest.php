@@ -6,7 +6,7 @@ namespace App\Http\Requests;
  * PUT /vehicles/{vehicleId}/mileage (MileageUpdate in docs/api/sapi-vehicles.yaml), called by the OBD microservice.
  * That the km does not go down (R3, 409) is checked in the service, which knows the current km.
  */
-class UpdateMileageRequest extends UserScopedRequest
+class UpdateMileageRequest extends UserIdRequest
 {
     public function rules(): array
     {

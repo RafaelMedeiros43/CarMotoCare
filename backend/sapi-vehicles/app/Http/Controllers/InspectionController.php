@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CreateInspectionRequest;
 use App\Http\Requests\ListPendingInspectionsRequest;
-use App\Http\Requests\ShowVehicleRequest;
+use App\Http\Requests\UserIdRequest;
 use App\Http\Resources\DeadlineResource;
 use App\Http\Resources\InspectionResource;
 use App\Http\Resources\PendingInspectionResource;
@@ -17,15 +17,15 @@ class InspectionController extends Controller
     public function __construct(private readonly InspectionService $inspections) {}
 
     /** GET /vehicles/{vehicleId}/inspections */
-    public function index(ShowVehicleRequest $request, string $vehicleId): AnonymousResourceCollection
+    public function index(UserIdRequest $request, string $vehicleId): AnonymousResourceCollection
     {
-        return InspectionResource::collection($this->inspections->list($vehicleId, $request->userId()));
+        return InspectionResource::collection($this->inspections->listForVehicle($request->userId(), $vehicleId));
     }
 
     /** POST /vehicles/{vehicleId}/inspections */
     public function store(CreateInspectionRequest $request, string $vehicleId): JsonResponse
     {
-        [$inspection, $next, $closedAlertIds] = $this->inspections->create($vehicleId, $request->userId(), $request->validated());
+        [$inspection, $next, $closedAlertIds] = $this->inspections->create($request->userId(), $vehicleId, $request->validated());
 
         // InspectionCreated: the inspection plus the next deadline (only when approved) and the alerts it closed.
         return response()->json([
@@ -36,9 +36,9 @@ class InspectionController extends Controller
     }
 
     /** GET /vehicles/{vehicleId}/inspections/{inspectionId} */
-    public function show(ShowVehicleRequest $request, string $vehicleId, string $inspectionId): InspectionResource
+    public function show(UserIdRequest $request, string $vehicleId, string $inspectionId): InspectionResource
     {
-        return new InspectionResource($this->inspections->find($vehicleId, $inspectionId, $request->userId()));
+        return new InspectionResource($this->inspections->find($request->userId(), $vehicleId, $inspectionId));
     }
 
     /** GET /inspections */

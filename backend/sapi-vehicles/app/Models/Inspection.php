@@ -14,6 +14,13 @@ class Inspection extends Model
 {
     use HasUuids;
 
+    /** Valores de inspections.result (enum na base de dados). */
+    public const RESULT_APPROVED = 'APROVADA';
+
+    public const RESULT_REJECTED = 'REPROVADA';
+
+    public const RESULTS = [self::RESULT_APPROVED, self::RESULT_REJECTED];
+
     protected $fillable = [
         'vehicle_id',
         'date',

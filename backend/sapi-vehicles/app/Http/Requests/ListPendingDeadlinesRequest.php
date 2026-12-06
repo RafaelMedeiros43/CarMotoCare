@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Deadline;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /** GET /deadlines: optional filters type and dueBefore (used by the maintenance and alerts microservice). */
 class ListPendingDeadlinesRequest extends FormRequest
@@ -10,7 +12,7 @@ class ListPendingDeadlinesRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'type' => ['sometimes', 'string', 'in:IUC,SEGURO,INSPECAO'],
+            'type' => ['sometimes', 'string', Rule::in(Deadline::TYPES)],
             'dueBefore' => ['sometimes', 'string', 'date_format:Y-m-d'],
         ];
     }

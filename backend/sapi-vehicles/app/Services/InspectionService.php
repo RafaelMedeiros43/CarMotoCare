@@ -24,9 +24,9 @@ class InspectionService
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      * @return Collection<int, Inspection>
      */
-    public function list(string $vehicleId, ?string $userId = null): Collection
+    public function listForVehicle(?string $userId, string $vehicleId): Collection
     {
-        return Vehicle::findFor($vehicleId, $userId)
+        return Vehicle::findFor($userId, $vehicleId)
             ->inspections()
             ->with('deficiencies')
             ->orderByDesc('date')
@@ -35,9 +35,9 @@ class InspectionService
             ->get();
     }
 
-    public function find(string $vehicleId, string $inspectionId, ?string $userId = null): Inspection
+    public function find(?string $userId, string $vehicleId, string $inspectionId): Inspection
     {
-        return Vehicle::findFor($vehicleId, $userId)
+        return Vehicle::findFor($userId, $vehicleId)
             ->inspections()
             ->with('deficiencies')
             ->findOrFail($inspectionId);
@@ -56,17 +56,17 @@ class InspectionService
      * @param  array{date: string, result: string, amount: int|float|string, deficiencies?: array<int, array{description: string, severity: string}>}  $data
      * @return array{0: Inspection, 1: ?Deadline, 2: array<int, string>}
      */
-    public function create(string $vehicleId, ?string $userId, array $data): array
+    public function create(?string $userId, string $vehicleId, array $data): array
     {
         return DB::transaction(function () use ($vehicleId, $userId, $data) {
             // Not Vehicle::findFor: the lock makes a second inspection of the same vehicle wait for this one, so both
             // never see the same pending deadline (R2).
             $vehicle = Vehicle::query()->ownedBy($userId)->lockForUpdate()->findOrFail($vehicleId);
 
-            $approved = $data['result'] === 'APROVADA';
+            $approved = $data['result'] === Inspection::RESULT_APPROVED;
             $validUntil = $approved ? $this->validUntil($vehicle, $data['date']) : null;
             $isLatestApproved = $approved && ! $vehicle->inspections()
-                ->where('result', 'APROVADA')
+                ->where('result', Inspection::RESULT_APPROVED)
                 ->where('date', '>', $data['date'])
                 ->exists();
 
@@ -82,14 +82,17 @@ class InspectionService
             $next = null;
             $closedAlertIds = [];
             if ($isLatestApproved) {
-                $pending = $vehicle->deadlines()->where('type', 'INSPECAO')->where('status', 'PENDENTE')->first();
+                $pending = $vehicle->deadlines()
+                    ->where('type', Deadline::TYPE_INSPECTION)
+                    ->where('status', Deadline::STATUS_PENDING)
+                    ->first();
 
                 // Closed first: the next one would be a second pending deadline of the type (R2).
                 $closedAlertIds = $pending?->conclude(['paid_at' => $data['date']]) ?? [];
 
                 $next = $vehicle->deadlines()->create([
-                    'type' => 'INSPECAO',
-                    'status' => 'PENDENTE',
+                    'type' => Deadline::TYPE_INSPECTION,
+                    'status' => Deadline::STATUS_PENDING,
                     'due_date' => $validUntil,
                 ])->refresh();
             }
@@ -107,8 +110,8 @@ class InspectionService
     {
         return Deadline::query()
             ->with('vehicle')
-            ->where('type', 'INSPECAO')
-            ->where('status', 'PENDENTE')
+            ->where('type', Deadline::TYPE_INSPECTION)
+            ->where('status', Deadline::STATUS_PENDING)
             ->when($dueBefore !== null, fn ($q) => $q->where('due_date', '<=', $dueBefore))
             ->orderBy('due_date')
             ->orderBy('id')
@@ -124,7 +127,7 @@ class InspectionService
     {
         $inTwoYears = Carbon::parse($date)->addYearsNoOverflow(2);
 
-        if ($vehicle->type === 'MOTO') {
+        if ($vehicle->type === Vehicle::TYPE_MOTORCYCLE) {
             return $inTwoYears->toDateString();
         }
 

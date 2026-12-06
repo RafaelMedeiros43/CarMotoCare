@@ -17,6 +17,25 @@ class Alert extends Model
 
     const UPDATED_AT = null;
 
+    /** Valores de alerts.status (enum na base de dados). */
+    public const STATUS_OPEN = 'ABERTO';
+
+    public const STATUS_CLOSED = 'FECHADO';
+
+    public const STATUSES = [self::STATUS_OPEN, self::STATUS_CLOSED];
+
+    /** Valores de alerts.type: uma peça (MANUTENCAO) ou o tipo do prazo (R4). */
+    public const TYPE_MAINTENANCE = 'MANUTENCAO';
+
+    public const TYPES = [self::TYPE_MAINTENANCE, ...Deadline::TYPES];
+
+    /** Valores de alerts.trigger. */
+    public const TRIGGER_KM = 'KM';
+
+    public const TRIGGER_DATE = 'DATA';
+
+    public const TRIGGERS = [self::TRIGGER_KM, self::TRIGGER_DATE];
+
     protected $fillable = [
         'vehicle_id',
         'type',
@@ -64,10 +83,10 @@ class Alert extends Model
             return [];
         }
 
-        $ids = static::query()->whereIn($column, $partOrDeadlineIds)->where('status', 'ABERTO')->pluck('id')->all();
+        $ids = static::query()->whereIn($column, $partOrDeadlineIds)->where('status', self::STATUS_OPEN)->pluck('id')->all();
 
         if ($ids !== []) {
-            static::query()->whereIn('id', $ids)->update(['status' => 'FECHADO', 'closed_at' => now()]);
+            static::query()->whereIn('id', $ids)->update(['status' => self::STATUS_CLOSED, 'closed_at' => now()]);
         }
 
         return $ids;

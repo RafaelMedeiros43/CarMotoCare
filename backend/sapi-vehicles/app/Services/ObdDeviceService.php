@@ -22,7 +22,7 @@ class ObdDeviceService
      *
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      */
-    public function pair(string $vehicleId, ?string $userId, string $deviceId, ?string $name): ObdDevice
+    public function pair(?string $userId, string $vehicleId, string $deviceId, ?string $name): ObdDevice
     {
         try {
             return DB::transaction(function () use ($vehicleId, $userId, $deviceId, $name) {
@@ -62,9 +62,9 @@ class ObdDeviceService
      *
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      */
-    public function find(string $vehicleId, ?string $userId): ObdDevice
+    public function find(?string $userId, string $vehicleId): ObdDevice
     {
-        return Vehicle::findFor($vehicleId, $userId)->obdDevice()->firstOrFail();
+        return Vehicle::findFor($userId, $vehicleId)->obdDevice()->firstOrFail();
     }
 
     /**
@@ -73,9 +73,9 @@ class ObdDeviceService
      *
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      */
-    public function unpair(string $vehicleId, ?string $userId): void
+    public function unpair(?string $userId, string $vehicleId): void
     {
-        $this->find($vehicleId, $userId)->delete();
+        $this->find($userId, $vehicleId)->delete();
     }
 
     /**

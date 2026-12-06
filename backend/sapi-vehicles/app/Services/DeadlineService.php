@@ -21,12 +21,12 @@ class DeadlineService
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      * @return Collection<int, Deadline>
      */
-    public function listForVehicle(string $vehicleId, ?string $userId = null): Collection
+    public function listForVehicle(?string $userId, string $vehicleId): Collection
     {
-        $vehicle = Vehicle::findFor($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($userId, $vehicleId);
 
-        $pending = $vehicle->deadlines()->where('status', 'PENDENTE')->orderBy('due_date')->orderBy('id')->get();
-        $paid = $vehicle->deadlines()->where('status', '<>', 'PENDENTE')->orderByDesc('due_date')->orderBy('id')->get();
+        $pending = $vehicle->deadlines()->where('status', Deadline::STATUS_PENDING)->orderBy('due_date')->orderBy('id')->get();
+        $paid = $vehicle->deadlines()->where('status', '<>', Deadline::STATUS_PENDING)->orderByDesc('due_date')->orderBy('id')->get();
 
         return $pending->concat($paid)->values();
     }
@@ -36,20 +36,20 @@ class DeadlineService
      *
      * @param  array{type: string, dueDate: string}  $data
      */
-    public function create(string $vehicleId, ?string $userId, array $data): Deadline
+    public function create(?string $userId, string $vehicleId, array $data): Deadline
     {
-        $vehicle = Vehicle::findFor($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($userId, $vehicleId);
 
         try {
             return DB::transaction(function () use ($vehicle, $data) {
-                $exists = $vehicle->deadlines()->where('type', $data['type'])->where('status', 'PENDENTE')->exists();
+                $exists = $vehicle->deadlines()->where('type', $data['type'])->where('status', Deadline::STATUS_PENDING)->exists();
                 if ($exists) {
                     throw $this->pendingExists();
                 }
 
                 return $vehicle->deadlines()->create([
                     'type' => $data['type'],
-                    'status' => 'PENDENTE',
+                    'status' => Deadline::STATUS_PENDING,
                     'due_date' => $data['dueDate'],
                 ])->refresh();
             });
@@ -70,18 +70,18 @@ class DeadlineService
      * @param  array{amount: int|float|string, paidAt: string, validUntil: string, description?: ?string}  $data
      * @return array{0: Deadline, 1: Deadline, 2: array<int, string>}
      */
-    public function pay(string $vehicleId, string $deadlineId, ?string $userId, array $data): array
+    public function pay(?string $userId, string $vehicleId, string $deadlineId, array $data): array
     {
-        $vehicle = Vehicle::findFor($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($userId, $vehicleId);
 
         return DB::transaction(function () use ($vehicle, $deadlineId, $data) {
             // The lock makes a second payment of the same deadline wait, and then see it already paid (409).
             $deadline = $vehicle->deadlines()->lockForUpdate()->findOrFail($deadlineId);
 
-            if ($deadline->status !== 'PENDENTE') {
+            if ($deadline->status !== Deadline::STATUS_PENDING) {
                 throw new ProblemException(409, 'Conflito', 'Este prazo já está pago.');
             }
-            if ($deadline->type === 'INSPECAO') {
+            if ($deadline->type === Deadline::TYPE_INSPECTION) {
                 throw new ProblemException(409, 'Conflito', 'O prazo da inspeção fecha ao registar a inspeção, não com um pagamento.');
             }
 
@@ -94,7 +94,7 @@ class DeadlineService
 
             $next = $vehicle->deadlines()->create([
                 'type' => $deadline->type,
-                'status' => 'PENDENTE',
+                'status' => Deadline::STATUS_PENDING,
                 'due_date' => $data['validUntil'],
             ])->refresh();
 
@@ -110,7 +110,7 @@ class DeadlineService
     public function listPending(?string $type, ?string $dueBefore): Collection
     {
         return Deadline::query()
-            ->where('status', 'PENDENTE')
+            ->where('status', Deadline::STATUS_PENDING)
             ->when($type !== null, fn ($q) => $q->where('type', $type))
             ->when($dueBefore !== null, fn ($q) => $q->where('due_date', '<=', $dueBefore))
             ->orderBy('due_date')

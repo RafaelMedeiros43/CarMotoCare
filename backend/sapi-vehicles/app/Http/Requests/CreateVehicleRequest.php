@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Vehicle;
 use Illuminate\Validation\Rule;
 
 /**
@@ -10,7 +11,7 @@ use Illuminate\Validation\Rule;
  * the deadlines are created by the EAPI through POST /vehicles/{vehicleId}/deadlines.
  * A duplicate plate is a 400 on the "plate" field, because the contract has no 409 here.
  */
-class CreateVehicleRequest extends UserScopedRequest
+class CreateVehicleRequest extends UserIdRequest
 {
     public const YEAR_MONTH = '/^\d{4}-(0[1-9]|1[0-2])$/';
 
@@ -24,7 +25,7 @@ class CreateVehicleRequest extends UserScopedRequest
     public function rules(): array
     {
         return [
-            'type' => ['required', 'string', 'in:CARRO,MOTO'],
+            'type' => ['required', 'string', Rule::in(Vehicle::TYPES)],
             'brand' => ['required', 'string', 'min:1', 'max:50'],
             'model' => ['required', 'string', 'min:1', 'max:50'],
             'firstRegistration' => ['required', 'string', 'regex:'.self::YEAR_MONTH],

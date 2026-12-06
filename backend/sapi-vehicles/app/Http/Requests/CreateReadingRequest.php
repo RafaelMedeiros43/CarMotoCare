@@ -8,7 +8,7 @@ namespace App\Http\Requests;
  * are checked again because the SAPI owns the data; the time window of V2 is not.
  * Absent km, oilTemp and gps count as null.
  */
-class CreateReadingRequest extends UserScopedRequest
+class CreateReadingRequest extends UserIdRequest
 {
     public function rules(): array
     {

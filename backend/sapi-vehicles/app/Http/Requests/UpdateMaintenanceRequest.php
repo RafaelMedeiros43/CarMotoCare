@@ -8,7 +8,7 @@ use Illuminate\Validation\Validator;
  * PATCH /vehicles/{vehicleId}/maintenances/{maintenanceId} (MaintenanceUpdate in docs/api/sapi-vehicles.yaml).
  * Corrects only the cost and the notes (R7); type, date, km and parts are never changed (extra fields are ignored).
  */
-class UpdateMaintenanceRequest extends UserScopedRequest
+class UpdateMaintenanceRequest extends UserIdRequest
 {
     public function rules(): array
     {

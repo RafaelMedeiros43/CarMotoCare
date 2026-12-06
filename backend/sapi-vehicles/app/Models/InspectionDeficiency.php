@@ -15,6 +15,9 @@ class InspectionDeficiency extends Model
 
     public $timestamps = false;
 
+    /** Valores de inspection_deficiencies.severity (enum na base de dados). */
+    public const SEVERITIES = ['LIGEIRA', 'GRAVE'];
+
     protected $fillable = [
         'inspection_id',
         'description',

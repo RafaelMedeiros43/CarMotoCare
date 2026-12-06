@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\ProblemException;
+use App\Models\Alert;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -43,7 +44,7 @@ class VehicleService
             ->limit($limit)
             ->offset($offset)
             ->with('parts')
-            ->withCount(['alerts as open_alerts_count' => fn ($q) => $q->where('status', 'ABERTO')])
+            ->withCount(['alerts as open_alerts_count' => fn ($q) => $q->where('status', Alert::STATUS_OPEN)])
             ->get();
 
         return [$vehicles, $total];
@@ -75,15 +76,15 @@ class VehicleService
     }
 
     /** @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404) */
-    public function find(string $vehicleId, ?string $userId = null): Vehicle
+    public function find(?string $userId, string $vehicleId): Vehicle
     {
-        return $this->withDerivedData(Vehicle::findFor($vehicleId, $userId));
+        return $this->withDerivedData(Vehicle::findFor($userId, $vehicleId));
     }
 
     /** Only the descriptive fields; km and type are never changed here. */
-    public function update(string $vehicleId, ?string $userId, array $data): Vehicle
+    public function update(?string $userId, string $vehicleId, array $data): Vehicle
     {
-        $vehicle = Vehicle::findFor($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($userId, $vehicleId);
 
         try {
             $vehicle->update($this->columns($data, only: ['brand', 'model', 'firstRegistration', 'plate']));
@@ -102,7 +103,7 @@ class VehicleService
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      * @return array{vehicleId: string, km: int, previousKm: int, nextAlertKm: ?int}
      */
-    public function updateMileage(string $vehicleId, ?string $userId, int $km): array
+    public function updateMileage(?string $userId, string $vehicleId, int $km): array
     {
         return DB::transaction(function () use ($vehicleId, $userId, $km) {
             // Not Vehicle::findFor: the lock makes two mileage updates of the same vehicle wait for each other.
@@ -126,16 +127,16 @@ class VehicleService
     }
 
     /** Everything that belongs to the vehicle is deleted by the database (R10). */
-    public function delete(string $vehicleId, ?string $userId = null): void
+    public function delete(?string $userId, string $vehicleId): void
     {
-        Vehicle::findFor($vehicleId, $userId)->delete();
+        Vehicle::findFor($userId, $vehicleId)->delete();
     }
 
     private function withDerivedData(Vehicle $vehicle): Vehicle
     {
         return $vehicle
             ->load('parts')
-            ->loadCount(['alerts as open_alerts_count' => fn ($q) => $q->where('status', 'ABERTO')]);
+            ->loadCount(['alerts as open_alerts_count' => fn ($q) => $q->where('status', Alert::STATUS_OPEN)]);
     }
 
     /**

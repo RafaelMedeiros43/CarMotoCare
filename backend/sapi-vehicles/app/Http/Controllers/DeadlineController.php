@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CreateDeadlineRequest;
 use App\Http\Requests\ListPendingDeadlinesRequest;
 use App\Http\Requests\PayDeadlineRequest;
-use App\Http\Requests\ShowVehicleRequest;
+use App\Http\Requests\UserIdRequest;
 use App\Http\Resources\DeadlineResource;
 use App\Services\DeadlineService;
 use Illuminate\Http\JsonResponse;
@@ -16,15 +16,15 @@ class DeadlineController extends Controller
     public function __construct(private readonly DeadlineService $deadlines) {}
 
     /** GET /vehicles/{vehicleId}/deadlines */
-    public function index(ShowVehicleRequest $request, string $vehicleId): AnonymousResourceCollection
+    public function index(UserIdRequest $request, string $vehicleId): AnonymousResourceCollection
     {
-        return DeadlineResource::collection($this->deadlines->listForVehicle($vehicleId, $request->userId()));
+        return DeadlineResource::collection($this->deadlines->listForVehicle($request->userId(), $vehicleId));
     }
 
     /** POST /vehicles/{vehicleId}/deadlines */
     public function store(CreateDeadlineRequest $request, string $vehicleId): JsonResponse
     {
-        $deadline = $this->deadlines->create($vehicleId, $request->userId(), $request->validated());
+        $deadline = $this->deadlines->create($request->userId(), $vehicleId, $request->validated());
 
         return (new DeadlineResource($deadline))->response()->setStatusCode(201);
     }
@@ -32,7 +32,7 @@ class DeadlineController extends Controller
     /** PATCH /vehicles/{vehicleId}/deadlines/{deadlineId} */
     public function pay(PayDeadlineRequest $request, string $vehicleId, string $deadlineId): JsonResponse
     {
-        [$deadline, $next, $closedAlertIds] = $this->deadlines->pay($vehicleId, $deadlineId, $request->userId(), $request->validated());
+        [$deadline, $next, $closedAlertIds] = $this->deadlines->pay($request->userId(), $vehicleId, $deadlineId, $request->validated());
 
         // DeadlinePaymentResult: the paid deadline, the next one and the alerts closed by the payment.
         return response()->json([

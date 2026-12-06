@@ -22,9 +22,9 @@ class MaintenanceService
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      * @return Collection<int, Maintenance>
      */
-    public function list(string $vehicleId, ?string $userId = null): Collection
+    public function listForVehicle(?string $userId, string $vehicleId): Collection
     {
-        return Vehicle::findFor($vehicleId, $userId)
+        return Vehicle::findFor($userId, $vehicleId)
             ->maintenances()
             ->with('parts')
             ->orderByDesc('date')
@@ -33,9 +33,9 @@ class MaintenanceService
             ->get();
     }
 
-    public function find(string $vehicleId, string $maintenanceId, ?string $userId = null): Maintenance
+    public function find(?string $userId, string $vehicleId, string $maintenanceId): Maintenance
     {
-        return Vehicle::findFor($vehicleId, $userId)
+        return Vehicle::findFor($userId, $vehicleId)
             ->maintenances()
             ->with('parts')
             ->findOrFail($maintenanceId);
@@ -51,9 +51,9 @@ class MaintenanceService
      * @param  array<string, mixed>  $data  validated body (camelCase)
      * @return array{0: Maintenance, 1: array<int, string>} the maintenance and the ids of the closed alerts
      */
-    public function create(string $vehicleId, ?string $userId, array $data): array
+    public function create(?string $userId, string $vehicleId, array $data): array
     {
-        $vehicle = Vehicle::findFor($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($userId, $vehicleId);
         $inputs = $data['parts'] ?? [];
         $parts = $this->partsOf($vehicle, $inputs);
 
@@ -89,9 +89,9 @@ class MaintenanceService
      *
      * @param  array{cost?: float|int|string, notes?: ?string}  $data
      */
-    public function update(string $vehicleId, string $maintenanceId, ?string $userId, array $data): Maintenance
+    public function update(?string $userId, string $vehicleId, string $maintenanceId, array $data): Maintenance
     {
-        $maintenance = Vehicle::findFor($vehicleId, $userId)->maintenances()->findOrFail($maintenanceId);
+        $maintenance = Vehicle::findFor($userId, $vehicleId)->maintenances()->findOrFail($maintenanceId);
 
         $maintenance->update(array_intersect_key($data, array_flip(['cost', 'notes'])));
 

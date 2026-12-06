@@ -9,7 +9,7 @@ use Illuminate\Validation\Validator;
  * PATCH /vehicles/{vehicleId} (VehicleUpdate in docs/api/sapi-vehicles.yaml).
  * Only descriptive data: km and type are never changed here (extra fields are ignored).
  */
-class UpdateVehicleRequest extends UserScopedRequest
+class UpdateVehicleRequest extends UserIdRequest
 {
     private const FIELDS = ['brand', 'model', 'firstRegistration', 'plate'];
 
