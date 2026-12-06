@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CreateMaintenanceRequest;
-use App\Http\Requests\ShowVehicleRequest;
 use App\Http\Requests\UpdateMaintenanceRequest;
+use App\Http\Requests\UserIdRequest;
 use App\Http\Resources\MaintenanceResource;
 use App\Services\MaintenanceService;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +15,7 @@ class MaintenanceController extends Controller
     public function __construct(private readonly MaintenanceService $maintenances) {}
 
     /** GET /vehicles/{vehicleId}/maintenances */
-    public function index(ShowVehicleRequest $request, string $vehicleId): AnonymousResourceCollection
+    public function index(UserIdRequest $request, string $vehicleId): AnonymousResourceCollection
     {
         return MaintenanceResource::collection($this->maintenances->list($request->userId(), $vehicleId));
     }
@@ -33,7 +33,7 @@ class MaintenanceController extends Controller
     }
 
     /** GET /vehicles/{vehicleId}/maintenances/{maintenanceId} */
-    public function show(ShowVehicleRequest $request, string $vehicleId, string $maintenanceId): MaintenanceResource
+    public function show(UserIdRequest $request, string $vehicleId, string $maintenanceId): MaintenanceResource
     {
         return new MaintenanceResource($this->maintenances->find($request->userId(), $vehicleId, $maintenanceId));
     }

@@ -9,7 +9,7 @@ use Illuminate\Validation\Validator;
  * Changes only the interval and the reference (last service); other fields are ignored.
  * The rules that need the database (km of the vehicle, at least one active limit) are checked in PartService.
  */
-class UpdatePartRequest extends UserScopedRequest
+class UpdatePartRequest extends UserIdRequest
 {
     private const FIELDS = ['intervalKm', 'intervalMonths', 'lastServiceDate', 'lastServiceKm'];
 

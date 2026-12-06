@@ -10,7 +10,7 @@ use Illuminate\Validation\Rule;
  * POST /vehicles/{vehicleId}/inspections (InspectionCreate in docs/api/sapi-vehicles.yaml).
  * The km is not in the body: it comes from the vehicle (InspectionService).
  */
-class CreateInspectionRequest extends UserScopedRequest
+class CreateInspectionRequest extends UserIdRequest
 {
     public const DEFICIENCIES_MAX = 50;
 

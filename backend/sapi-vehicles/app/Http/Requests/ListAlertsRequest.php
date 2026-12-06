@@ -6,7 +6,7 @@ use App\Models\Alert;
 use Illuminate\Validation\Rule;
 
 /** GET /alerts: the optional X-User-Id header (sent by the eapi-web) and the vehicleId, status and type filters. */
-class ListAlertsRequest extends UserScopedRequest
+class ListAlertsRequest extends UserIdRequest
 {
     public function rules(): array
     {

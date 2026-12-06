@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CreateDeadlineRequest;
 use App\Http\Requests\ListPendingDeadlinesRequest;
 use App\Http\Requests\PayDeadlineRequest;
-use App\Http\Requests\ShowVehicleRequest;
+use App\Http\Requests\UserIdRequest;
 use App\Http\Resources\DeadlineResource;
 use App\Services\DeadlineService;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +16,7 @@ class DeadlineController extends Controller
     public function __construct(private readonly DeadlineService $deadlines) {}
 
     /** GET /vehicles/{vehicleId}/deadlines */
-    public function index(ShowVehicleRequest $request, string $vehicleId): AnonymousResourceCollection
+    public function index(UserIdRequest $request, string $vehicleId): AnonymousResourceCollection
     {
         return DeadlineResource::collection($this->deadlines->listForVehicle($request->userId(), $vehicleId));
     }

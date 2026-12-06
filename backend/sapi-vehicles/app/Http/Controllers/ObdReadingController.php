@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CreateReadingRequest;
-use App\Http\Requests\ShowVehicleRequest;
+use App\Http\Requests\UserIdRequest;
 use App\Http\Resources\ObdStateResource;
 use App\Services\ObdReadingService;
 
@@ -18,7 +18,7 @@ class ObdReadingController extends Controller
     }
 
     /** GET /vehicles/{vehicleId}/readings/latest: 200, also without readings (an unsaved reading). */
-    public function latest(ShowVehicleRequest $request, string $vehicleId): ObdStateResource
+    public function latest(UserIdRequest $request, string $vehicleId): ObdStateResource
     {
         return new ObdStateResource($this->readings->latest($request->userId(), $vehicleId));
     }

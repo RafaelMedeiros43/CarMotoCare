@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
  * POST /vehicles/{vehicleId}/maintenances (MaintenanceCreate in docs/api/sapi-vehicles.yaml).
  * That each partId belongs to the vehicle is checked in MaintenanceService (it needs the database).
  */
-class CreateMaintenanceRequest extends UserScopedRequest
+class CreateMaintenanceRequest extends UserIdRequest
 {
     /** Money: euros with at most 2 decimals (NUMERIC(10,2) in the database). */
     public const MONEY = ['numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'];

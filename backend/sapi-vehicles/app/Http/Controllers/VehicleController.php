@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CreateVehicleRequest;
 use App\Http\Requests\ListVehiclesRequest;
-use App\Http\Requests\ShowVehicleRequest;
 use App\Http\Requests\UpdateMileageRequest;
 use App\Http\Requests\UpdateVehicleRequest;
+use App\Http\Requests\UserIdRequest;
 use App\Http\Resources\MileageResultResource;
 use App\Http\Resources\VehicleResource;
 use App\Services\VehicleService;
@@ -41,7 +41,7 @@ class VehicleController extends Controller
     }
 
     /** GET /vehicles/{vehicleId} */
-    public function show(ShowVehicleRequest $request, string $vehicleId): VehicleResource
+    public function show(UserIdRequest $request, string $vehicleId): VehicleResource
     {
         return new VehicleResource($this->vehicles->find($request->userId(), $vehicleId));
     }
@@ -61,7 +61,7 @@ class VehicleController extends Controller
     }
 
     /** DELETE /vehicles/{vehicleId} */
-    public function destroy(ShowVehicleRequest $request, string $vehicleId): Response
+    public function destroy(UserIdRequest $request, string $vehicleId): Response
     {
         $this->vehicles->delete($request->userId(), $vehicleId);
 

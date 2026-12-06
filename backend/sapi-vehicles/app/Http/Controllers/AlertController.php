@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CreateAlertRequest;
 use App\Http\Requests\ListAlertsRequest;
-use App\Http\Requests\ShowVehicleRequest;
+use App\Http\Requests\UserIdRequest;
 use App\Http\Resources\AlertResource;
 use App\Services\AlertService;
 use Illuminate\Http\JsonResponse;
@@ -29,7 +29,7 @@ class AlertController extends Controller
     }
 
     /** GET /alerts/{alertId} */
-    public function show(ShowVehicleRequest $request, string $alertId): AlertResource
+    public function show(UserIdRequest $request, string $alertId): AlertResource
     {
         return new AlertResource($this->alerts->find($request->userId(), $alertId));
     }

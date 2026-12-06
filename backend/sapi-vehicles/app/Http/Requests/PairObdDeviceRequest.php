@@ -6,7 +6,7 @@ namespace App\Http\Requests;
  * PUT /vehicles/{vehicleId}/obd-device (ObdDevicePair in docs/api/sapi-vehicles.yaml).
  * That the deviceId is not paired with another vehicle (409) is checked in the service, which reads the database.
  */
-class PairObdDeviceRequest extends UserScopedRequest
+class PairObdDeviceRequest extends UserIdRequest
 {
     /**
      * Format of a device reference, also used by the readings (CreateReadingRequest).

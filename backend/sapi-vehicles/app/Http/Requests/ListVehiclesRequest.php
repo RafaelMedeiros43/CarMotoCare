@@ -6,7 +6,7 @@ use App\Models\Vehicle;
 use Illuminate\Validation\Rule;
 
 /** GET /vehicles: X-User-Id plus the type, limit and offset query parameters. */
-class ListVehiclesRequest extends UserScopedRequest
+class ListVehiclesRequest extends UserIdRequest
 {
     public const DEFAULT_LIMIT = 20;
 

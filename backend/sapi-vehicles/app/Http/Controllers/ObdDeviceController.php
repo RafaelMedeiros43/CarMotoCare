@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\PairObdDeviceRequest;
-use App\Http\Requests\ShowVehicleRequest;
+use App\Http\Requests\UserIdRequest;
 use App\Http\Resources\ObdDeviceLookupResource;
 use App\Http\Resources\ObdDeviceResource;
 use App\Services\ObdDeviceService;
@@ -29,13 +29,13 @@ class ObdDeviceController extends Controller
     }
 
     /** GET /vehicles/{vehicleId}/obd-device */
-    public function show(ShowVehicleRequest $request, string $vehicleId): ObdDeviceResource
+    public function show(UserIdRequest $request, string $vehicleId): ObdDeviceResource
     {
         return new ObdDeviceResource($this->devices->find($request->userId(), $vehicleId));
     }
 
     /** DELETE /vehicles/{vehicleId}/obd-device */
-    public function destroy(ShowVehicleRequest $request, string $vehicleId): Response
+    public function destroy(UserIdRequest $request, string $vehicleId): Response
     {
         $this->devices->unpair($request->userId(), $vehicleId);
 

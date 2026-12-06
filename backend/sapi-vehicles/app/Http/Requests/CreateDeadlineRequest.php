@@ -10,7 +10,7 @@ use Illuminate\Validation\Rule;
  * Only the type and the due date: a new deadline is always PENDENTE and unpaid (extra fields are ignored).
  * A past date is accepted (an overdue IUC is a real case and will raise an alert).
  */
-class CreateDeadlineRequest extends UserScopedRequest
+class CreateDeadlineRequest extends UserIdRequest
 {
     public function rules(): array
     {

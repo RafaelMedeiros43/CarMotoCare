@@ -6,7 +6,7 @@ namespace App\Http\Requests;
  * PATCH /vehicles/{vehicleId}/deadlines/{deadlineId} (DeadlinePay in docs/api/sapi-vehicles.yaml).
  * What needs the database (the deadline exists, is pending and is not an INSPECAO) is checked in DeadlineService.
  */
-class PayDeadlineRequest extends UserScopedRequest
+class PayDeadlineRequest extends UserIdRequest
 {
     public function rules(): array
     {

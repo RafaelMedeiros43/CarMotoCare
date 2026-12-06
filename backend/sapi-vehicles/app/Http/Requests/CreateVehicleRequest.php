@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
  * the deadlines are created by the EAPI through POST /vehicles/{vehicleId}/deadlines.
  * A duplicate plate is a 400 on the "plate" field, because the contract has no 409 here.
  */
-class CreateVehicleRequest extends UserScopedRequest
+class CreateVehicleRequest extends UserIdRequest
 {
     public const YEAR_MONTH = '/^\d{4}-(0[1-9]|1[0-2])$/';
 

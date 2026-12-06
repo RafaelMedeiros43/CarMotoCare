@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CreateInspectionRequest;
 use App\Http\Requests\ListPendingInspectionsRequest;
-use App\Http\Requests\ShowVehicleRequest;
+use App\Http\Requests\UserIdRequest;
 use App\Http\Resources\DeadlineResource;
 use App\Http\Resources\InspectionResource;
 use App\Http\Resources\PendingInspectionResource;
@@ -17,7 +17,7 @@ class InspectionController extends Controller
     public function __construct(private readonly InspectionService $inspections) {}
 
     /** GET /vehicles/{vehicleId}/inspections */
-    public function index(ShowVehicleRequest $request, string $vehicleId): AnonymousResourceCollection
+    public function index(UserIdRequest $request, string $vehicleId): AnonymousResourceCollection
     {
         return InspectionResource::collection($this->inspections->list($request->userId(), $vehicleId));
     }
@@ -36,7 +36,7 @@ class InspectionController extends Controller
     }
 
     /** GET /vehicles/{vehicleId}/inspections/{inspectionId} */
-    public function show(ShowVehicleRequest $request, string $vehicleId, string $inspectionId): InspectionResource
+    public function show(UserIdRequest $request, string $vehicleId, string $inspectionId): InspectionResource
     {
         return new InspectionResource($this->inspections->find($request->userId(), $vehicleId, $inspectionId));
     }
