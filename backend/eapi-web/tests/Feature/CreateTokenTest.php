@@ -40,6 +40,7 @@ class CreateTokenTest extends TestCase
             'userId' => self::USER_ID,
             'name' => 'Miguel Santos',
             'email' => 'miguel@carmotocare.pt',
+            'role' => 'USER',
         ])]);
     }
 
@@ -85,15 +86,6 @@ class CreateTokenTest extends TestCase
         $token = $this->postJson('/auth/tokens', $this->credentials())->assertCreated()->json('accessToken');
 
         $this->assertSame('ADMIN', JWT::decode($token, new Key(self::SECRET, 'HS256'))->role);
-    }
-
-    public function test_token_role_is_user_when_the_sapi_sends_no_role(): void
-    {
-        $this->fakeValidLogin(); // sem "role" na resposta
-
-        $token = $this->postJson('/auth/tokens', $this->credentials())->json('accessToken');
-
-        $this->assertSame('USER', JWT::decode($token, new Key(self::SECRET, 'HS256'))->role);
     }
 
     public function test_token_role_is_user_when_the_sapi_sends_an_unknown_role(): void

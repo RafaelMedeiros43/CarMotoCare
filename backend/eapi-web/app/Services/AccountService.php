@@ -19,7 +19,7 @@ class AccountService
      * Creates an account in the sapi-users (409 if the e-mail already exists).
      *
      * @param  array{name: string, email: string, password: string}  $data
-     * @return array{id: string, name: string, email: string, role?: string, createdAt: ?string}
+     * @return array{id: string, name: string, email: string, role: string, createdAt: ?string}
      */
     public function register(array $data): array
     {
@@ -35,14 +35,13 @@ class AccountService
     {
         $account = $this->users->verifyCredentials($email, $password);
 
-        // An answer without "role" (older sapi-users) is a plain user.
-        return $this->jwt->issue($account['userId'], (string) ($account['role'] ?? JwtService::ROLE_USER));
+        return $this->jwt->issue($account['userId'], $account['role']);
     }
 
     /**
      * The account of the logged-in user. A valid token for an account that no longer exists is a 401.
      *
-     * @return array{id: string, name: string, email: string, role?: string, createdAt: ?string}
+     * @return array{id: string, name: string, email: string, role: string, createdAt: ?string}
      */
     public function me(string $userId): array
     {
@@ -60,7 +59,7 @@ class AccountService
      * sapi-users' 401, because the frontend treats every 401 as an expired session and logs the user out.
      *
      * @param  array{name?: string, email?: string, newPassword?: string, currentPassword?: ?string}  $data
-     * @return array{id: string, name: string, email: string, role?: string, createdAt: ?string}
+     * @return array{id: string, name: string, email: string, role: string, createdAt: ?string}
      */
     public function updateMe(string $userId, array $data): array
     {

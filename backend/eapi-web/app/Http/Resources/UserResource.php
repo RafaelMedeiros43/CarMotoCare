@@ -17,7 +17,7 @@ class UserResource extends JsonResource
             'id' => $this->resource['id'],
             'name' => $this->resource['name'],
             'email' => $this->resource['email'],
-            'role' => $this->resource['role'] ?? 'USER',
+            'role' => $this->resource['role'],
             'createdAt' => $this->resource['createdAt'] ?? null,
         ];
     }
