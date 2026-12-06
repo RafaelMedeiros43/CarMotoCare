@@ -14,6 +14,6 @@ class AlertController extends Controller
     /** GET /alerts (the user id is set by the auth.jwt middleware) */
     public function index(Request $request): AnonymousResourceCollection
     {
-        return AlertResource::collection($this->alerts->list($request->attributes->get('userId')));
+        return AlertResource::collection($this->alerts->list($request->user()->id));
     }
 }

@@ -14,14 +14,14 @@ class MeController extends Controller
     /** GET /users/me */
     public function show(Request $request): UserResource
     {
-        return new UserResource($this->accounts->me($request->attributes->get('userId')));
+        return new UserResource($this->accounts->me($request->user()->id));
     }
 
     /** PATCH /users/me */
     public function update(UpdateMeRequest $request): UserResource
     {
         return new UserResource(
-            $this->accounts->updateMe($request->attributes->get('userId'), $request->validated())
+            $this->accounts->updateMe($request->user()->id, $request->validated())
         );
     }
 }

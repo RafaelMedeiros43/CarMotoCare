@@ -17,13 +17,13 @@ class InspectionController extends Controller
     /** GET /vehicles/{vehicleId}/inspections */
     public function index(Request $request, string $vehicleId): AnonymousResourceCollection
     {
-        return InspectionResource::collection($this->inspections->list($this->userId($request), $vehicleId));
+        return InspectionResource::collection($this->inspections->list($request->user()->id, $vehicleId));
     }
 
     /** POST /vehicles/{vehicleId}/inspections */
     public function store(CreateInspectionRequest $request, string $vehicleId): JsonResponse
     {
-        $created = $this->inspections->create($this->userId($request), $vehicleId, $request->validated());
+        $created = $this->inspections->create($request->user()->id, $vehicleId, $request->validated());
         $next = $created['nextDeadline'] ?? null;
 
         // InspectionCreated: the inspection plus the next deadline (only when approved) and the alerts it closed.
@@ -37,12 +37,6 @@ class InspectionController extends Controller
     /** GET /vehicles/{vehicleId}/inspections/{inspectionId} */
     public function show(Request $request, string $vehicleId, string $inspectionId): InspectionResource
     {
-        return new InspectionResource($this->inspections->find($this->userId($request), $vehicleId, $inspectionId));
-    }
-
-    /** The user id set by the auth.jwt middleware: the only source of the user. */
-    private function userId(Request $request): string
-    {
-        return $request->attributes->get('userId');
+        return new InspectionResource($this->inspections->find($request->user()->id, $vehicleId, $inspectionId));
     }
 }

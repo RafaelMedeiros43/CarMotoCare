@@ -10,11 +10,10 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Requires "Authorization: Bearer <jwt>". On success the user id from the token is available
- * as $request->attributes->get('userId'); it is the only source of the user id (never the body or URL),
- * and it is what the EAPI sends to the SAPIs as X-User-Id. The role claim is available as
- * $request->attributes->get('role') (USER or ADMIN) and is checked by the "admin" middleware.
- * $request->user() returns the same id (used only by the broadcast channel authorization).
+ * Requires "Authorization: Bearer <jwt>". On success the user id from the token is available as
+ * $request->user()->id; it is the only source of the user id (never the body or URL), and it is what the EAPI
+ * sends to the SAPIs as X-User-Id (also used by the broadcast channel authorization). The role claim is available
+ * as $request->attributes->get('role') (USER or ADMIN) and is checked by the "admin" middleware.
  */
 class AuthenticateJwt
 {
@@ -30,11 +29,10 @@ class AuthenticateJwt
 
         $claims = $this->jwt->claimsFrom($token);
 
-        $request->attributes->set('userId', $claims['userId']);
         $request->attributes->set('role', $claims['role']);
 
-        // Laravel's channel authorization (POST /broadcasting/auth) asks for $request->user(). There is no user
-        // table in the EAPI, so the user is just the id from the token.
+        // The user of the request. There is no user table in the EAPI, so it is just the id from the token.
+        // Controllers and the channel authorization (POST /broadcasting/auth) read it with $request->user()->id.
         $request->setUserResolver(fn () => new GenericUser(['id' => $claims['userId']]));
 
         return $next($request);

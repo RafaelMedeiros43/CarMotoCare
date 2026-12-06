@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\ProblemException;
 use App\Models\Alert;
 use App\Models\Maintenance;
+use App\Models\Part;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ class MaintenanceService
      */
     public function list(string $vehicleId, ?string $userId = null): Collection
     {
-        return $this->findVehicle($vehicleId, $userId)
+        return Vehicle::findFor($vehicleId, $userId)
             ->maintenances()
             ->with('parts')
             ->orderByDesc('date')
@@ -34,7 +35,7 @@ class MaintenanceService
 
     public function find(string $vehicleId, string $maintenanceId, ?string $userId = null): Maintenance
     {
-        return $this->findVehicle($vehicleId, $userId)
+        return Vehicle::findFor($vehicleId, $userId)
             ->maintenances()
             ->with('parts')
             ->findOrFail($maintenanceId);
@@ -48,11 +49,11 @@ class MaintenanceService
      * The km of the vehicle is never changed (R8).
      *
      * @param  array<string, mixed>  $data  validated body (camelCase)
-     * @return array{0: Maintenance, 1: array<int, string>}  the maintenance and the ids of the closed alerts
+     * @return array{0: Maintenance, 1: array<int, string>} the maintenance and the ids of the closed alerts
      */
     public function create(string $vehicleId, ?string $userId, array $data): array
     {
-        $vehicle = $this->findVehicle($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($vehicleId, $userId);
         $inputs = $data['parts'] ?? [];
         $parts = $this->partsOf($vehicle, $inputs);
 
@@ -79,7 +80,7 @@ class MaintenanceService
                 }
             }
 
-            return [$maintenance->refresh()->load('parts'), $this->closeAlertsOf($vehicle, $updatedPartIds)];
+            return [$maintenance->refresh()->load('parts'), Alert::closeOpenAlertsOf('part_id', $updatedPartIds)];
         });
     }
 
@@ -90,7 +91,7 @@ class MaintenanceService
      */
     public function update(string $vehicleId, string $maintenanceId, ?string $userId, array $data): Maintenance
     {
-        $maintenance = $this->findVehicle($vehicleId, $userId)->maintenances()->findOrFail($maintenanceId);
+        $maintenance = Vehicle::findFor($vehicleId, $userId)->maintenances()->findOrFail($maintenanceId);
 
         $maintenance->update(array_intersect_key($data, array_flip(['cost', 'notes'])));
 
@@ -101,7 +102,7 @@ class MaintenanceService
      * The parts of the request, indexed by id. A part that is not a part of this vehicle is a 400 on its field.
      *
      * @param  array<int, array{partId: string}>  $inputs
-     * @return array<string, \App\Models\Part>
+     * @return array<string, Part>
      */
     private function partsOf(Vehicle $vehicle, array $inputs): array
     {
@@ -122,36 +123,5 @@ class MaintenanceService
         }
 
         return $found->all();
-    }
-
-    /**
-     * Closes the open alert of each part (R1: at most one per part).
-     *
-     * @param  array<int, string>  $partIds
-     * @return array<int, string>  ids of the alerts closed
-     */
-    private function closeAlertsOf(Vehicle $vehicle, array $partIds): array
-    {
-        if ($partIds === []) {
-            return [];
-        }
-
-        $ids = Alert::query()
-            ->where('vehicle_id', $vehicle->id)
-            ->whereIn('part_id', $partIds)
-            ->where('status', 'ABERTO')
-            ->pluck('id')
-            ->all();
-
-        if ($ids !== []) {
-            Alert::query()->whereIn('id', $ids)->update(['status' => 'FECHADO', 'closed_at' => now()]);
-        }
-
-        return $ids;
-    }
-
-    private function findVehicle(string $vehicleId, ?string $userId): Vehicle
-    {
-        return Vehicle::query()->ownedBy($userId)->findOrFail($vehicleId);
     }
 }

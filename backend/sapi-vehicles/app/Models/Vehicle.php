@@ -39,6 +39,12 @@ class Vehicle extends Model
         return $query->when($userId !== null, fn (Builder $q) => $q->where('user_id', $userId));
     }
 
+    /** The vehicle of the user, or 404. With no user (internal callers, e.g. microservices) it is any vehicle. */
+    public static function findFor(string $vehicleId, ?string $userId): self
+    {
+        return static::query()->ownedBy($userId)->findOrFail($vehicleId);
+    }
+
     /**
      * Part with the fewest km remaining (NextService in the contract; docs/data/data-model.md, section 4).
      * Only parts with a km interval count. Needs the "parts" relation loaded. Null if there is none.

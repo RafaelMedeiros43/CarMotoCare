@@ -27,7 +27,7 @@ class InspectionService
      */
     public function list(string $vehicleId, ?string $userId = null): Collection
     {
-        return $this->findVehicle($vehicleId, $userId)
+        return Vehicle::findFor($vehicleId, $userId)
             ->inspections()
             ->with('deficiencies')
             ->orderByDesc('date')
@@ -38,7 +38,7 @@ class InspectionService
 
     public function find(string $vehicleId, string $inspectionId, ?string $userId = null): Inspection
     {
-        return $this->findVehicle($vehicleId, $userId)
+        return Vehicle::findFor($vehicleId, $userId)
             ->inspections()
             ->with('deficiencies')
             ->findOrFail($inspectionId);
@@ -59,7 +59,7 @@ class InspectionService
      */
     public function create(string $vehicleId, ?string $userId, array $data): array
     {
-        $this->findVehicle($vehicleId, $userId);
+        Vehicle::findFor($vehicleId, $userId);
 
         return DB::transaction(function () use ($vehicleId, $data) {
             // The lock makes a second inspection of the same vehicle wait for this one, so both never see the same
@@ -92,10 +92,7 @@ class InspectionService
                     $pending->update(['status' => 'CONCLUIDO', 'paid_at' => $data['date']]);
 
                     // R1: at most one open alert per deadline.
-                    $closedAlertIds = $pending->alerts()->where('status', 'ABERTO')->pluck('id')->all();
-                    if ($closedAlertIds !== []) {
-                        Alert::query()->whereIn('id', $closedAlertIds)->update(['status' => 'FECHADO', 'closed_at' => now()]);
-                    }
+                    $closedAlertIds = Alert::closeOpenAlertsOf('deadline_id', [$pending->id]);
                 }
 
                 $next = $vehicle->deadlines()->create([
@@ -147,10 +144,5 @@ class InspectionService
         }
 
         return Carbon::parse($date)->addYearNoOverflow()->toDateString();
-    }
-
-    private function findVehicle(string $vehicleId, ?string $userId): Vehicle
-    {
-        return Vehicle::query()->ownedBy($userId)->findOrFail($vehicleId);
     }
 }

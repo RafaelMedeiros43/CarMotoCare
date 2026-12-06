@@ -19,7 +19,7 @@ class ExpenseService
      */
     public function listForVehicle(string $vehicleId, ?string $userId = null): Collection
     {
-        $vehicle = Vehicle::query()->ownedBy($userId)->findOrFail($vehicleId);
+        $vehicle = Vehicle::findFor($vehicleId, $userId);
 
         return Expense::query()
             ->where('vehicle_id', $vehicle->id)

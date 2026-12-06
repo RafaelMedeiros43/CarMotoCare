@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\ProblemException;
+use App\Models\Alert;
 use App\Models\Part;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,7 +23,7 @@ class PartService
      */
     public function listForVehicle(string $vehicleId, ?string $userId = null): Collection
     {
-        $vehicle = Vehicle::query()->ownedBy($userId)->findOrFail($vehicleId);
+        $vehicle = Vehicle::findFor($vehicleId, $userId);
 
         $parts = $vehicle->parts()->orderBy('created_at')->orderBy('id')->get();
 
@@ -76,7 +77,7 @@ class PartService
      */
     public function update(string $vehicleId, string $partId, ?string $userId, array $data): Part
     {
-        $vehicle = Vehicle::query()->ownedBy($userId)->findOrFail($vehicleId);
+        $vehicle = Vehicle::findFor($vehicleId, $userId);
         $part = $vehicle->parts()->findOrFail($partId);
 
         $columns = [
@@ -116,7 +117,7 @@ class PartService
             // R9: the open alert was calculated with the old values. The alerts microservice creates a new one
             // if the part is still close to its service.
             if ($changed) {
-                $part->alerts()->where('status', 'ABERTO')->update(['status' => 'FECHADO', 'closed_at' => now()]);
+                Alert::closeOpenAlertsOf('part_id', [$part->id]);
             }
         });
 
