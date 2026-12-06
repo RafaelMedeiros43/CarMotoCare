@@ -35,7 +35,7 @@ Cada alerta criado é publicado em `app/alert/created`. Os 409 são normais (o p
 
 | Peça | Ficheiro |
 |---|---|
-| Ciclo MQTT (ligar, subscrever, voltar a ligar) | `app/Console/Commands/ConsumeVehicleState.php` |
+| Ciclo MQTT (ligar, subscrever, receber; se a ligação cair, o Docker reinicia o processo) | `app/Console/Commands/ConsumeVehicleState.php` |
 | A regra dos alertas por km | `app/Services/VehicleStateService.php` |
 | Tarefa diária: comando e agendamento | `app/Console/Commands/RunDailyAlerts.php` e `routes/console.php` |
 | Tarefa diária: os três blocos | `app/Services/DailyAlertsService.php` |

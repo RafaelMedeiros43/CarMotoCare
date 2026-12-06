@@ -15,7 +15,7 @@ Subscreve: `obd/telemetry/{deviceId}`. Publica: `app/vehicle/state`. Chama a SAP
 | `ms-obd` | `php artisan serve` | só `GET /health` |
 | `ms-obd-consumer` | `php artisan obd:consume` | daemon MQTT |
 
-`obd:consume` liga ao RabbitMQ com sessão persistente (`MQTT_CLIENT_ID`), QoS 1, subscreve `obd/telemetry/+` e, se o broker cair, volta a ligar de 5 em 5 s. Termina de forma limpa com `SIGINT`/`SIGTERM`.
+`obd:consume` liga ao RabbitMQ com sessão persistente (`MQTT_CLIENT_ID`), QoS 1, subscreve `obd/telemetry/+` e, se a ligação ao broker cair, termina com erro e o Docker volta a arrancá-lo (`restart: unless-stopped`; fora do Docker é preciso arrancá-lo outra vez). Termina de forma limpa com `SIGINT`/`SIGTERM`.
 
 ## Estrutura
 

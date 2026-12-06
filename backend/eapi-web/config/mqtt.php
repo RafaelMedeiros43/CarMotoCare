@@ -20,9 +20,6 @@ return [
     'username' => env('MQTT_USERNAME'),
     'password' => env('MQTT_PASSWORD'),
 
-    // Wait between connection attempts when the broker goes down or is not ready yet.
-    'reconnect_delay_seconds' => (int) env('MQTT_RECONNECT_DELAY_SECONDS', 5),
-
     'topics' => [
         'alert_created' => 'app/alert/created',
     ],

@@ -34,7 +34,7 @@ final class MqttConnectionFactory
             ->setKeepAliveInterval(30)
             ->setConnectTimeout(10)
             ->setSocketTimeout(5)
-            // As reconexões são feitas pelo ciclo do comando obd:consume.
+            // Sem religação aqui: se a ligação cair, o comando termina e o Docker volta a arrancá-lo.
             ->setReconnectAutomatically(false);
     }
 }
