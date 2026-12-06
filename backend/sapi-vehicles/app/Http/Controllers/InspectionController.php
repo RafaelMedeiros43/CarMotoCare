@@ -19,7 +19,7 @@ class InspectionController extends Controller
     /** GET /vehicles/{vehicleId}/inspections */
     public function index(UserIdRequest $request, string $vehicleId): AnonymousResourceCollection
     {
-        return InspectionResource::collection($this->inspections->list($request->userId(), $vehicleId));
+        return InspectionResource::collection($this->inspections->listForVehicle($request->userId(), $vehicleId));
     }
 
     /** POST /vehicles/{vehicleId}/inspections */

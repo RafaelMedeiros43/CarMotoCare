@@ -22,7 +22,7 @@ class MaintenanceService
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      * @return Collection<int, Maintenance>
      */
-    public function list(?string $userId, string $vehicleId): Collection
+    public function listForVehicle(?string $userId, string $vehicleId): Collection
     {
         return Vehicle::findFor($userId, $vehicleId)
             ->maintenances()

@@ -17,7 +17,7 @@ class MaintenanceController extends Controller
     /** GET /vehicles/{vehicleId}/maintenances */
     public function index(UserIdRequest $request, string $vehicleId): AnonymousResourceCollection
     {
-        return MaintenanceResource::collection($this->maintenances->list($request->userId(), $vehicleId));
+        return MaintenanceResource::collection($this->maintenances->listForVehicle($request->userId(), $vehicleId));
     }
 
     /** POST /vehicles/{vehicleId}/maintenances */
