@@ -9,8 +9,9 @@ use App\Contracts\MqttPublisherInterface;
 use App\Exceptions\InvalidTelemetryException;
 use DateTimeImmutable;
 use DateTimeZone;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 use JsonException;
 use Throwable;
 
@@ -19,10 +20,6 @@ use Throwable;
  */
 final class ObdTelemetryService
 {
-    private const MAX_FUTURE_SECONDS = 60;
-
-    private const MAX_AGE_SECONDS = 86400;
-
     private const ISO_8601 = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/';
 
     public function __construct(
@@ -101,15 +98,11 @@ final class ObdTelemetryService
             return TelemetryOutcome::Stored;
         }
 
-        // 2. Só atualiza a km se esta for maior do que a do veículo.
-        if ($km <= $this->vehicles->getVehicleKm($vehicleId)) {
-            return TelemetryOutcome::Stored;
-        }
-
+        // 2. Atualiza a km do veículo. A SAPI recusa uma km menor (409, R3) e com a mesma km não muda nada.
         $mileage = $this->vehicles->updateMileage($vehicleId, $km);
 
-        if ($mileage === null) {
-            // 409: a km do veículo já é igual ou superior (ex.: leitura repetida por QoS 1).
+        if ($mileage === null || $mileage['km'] === $mileage['previousKm']) {
+            // A km não subiu: menor (409) ou igual (ex.: leitura repetida por QoS 1).
             return TelemetryOutcome::Stored;
         }
 
@@ -178,117 +171,31 @@ final class ObdTelemetryService
             throw new InvalidTelemetryException('V1', 'o deviceId do payload é diferente do deviceId do tópico.');
         }
 
-        // V2
-        $readAt = $this->parseReadAt($data['readAt'] ?? null);
+        // V2 (readAt) e V3 (km, oilTemp e gps)
+        $validator = Validator::make($data, [
+            'readAt' => ['required', 'string', 'regex:'.self::ISO_8601, 'date', 'after_or_equal:-24 hours', 'before_or_equal:+1 minute'],
+            'km' => ['nullable', 'integer:strict', 'min:0'],
+            'oilTemp' => ['nullable', 'numeric:strict', 'between:-40,200'],
+            'gps' => ['nullable', 'array', 'required_array_keys:latitude,longitude'],
+            'gps.latitude' => ['numeric:strict', 'between:-90,90'],
+            'gps.longitude' => ['numeric:strict', 'between:-180,180'],
+        ]);
 
-        // V3
+        if ($validator->fails()) {
+            $field = $validator->errors()->keys()[0];
+
+            throw new InvalidTelemetryException($field === 'readAt' ? 'V2' : 'V3', sprintf('%s inválido.', $field));
+        }
+
+        $readAt = new DateTimeImmutable($data['readAt']);
+
         return [
             'readAt' => $readAt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
             'readAtTimestamp' => $readAt->getTimestamp(),
-            'km' => $this->parseKm($data['km'] ?? null),
-            'oilTemp' => $this->parseOilTemp($data['oilTemp'] ?? null),
-            'gps' => $this->parseGps($data['gps'] ?? null),
+            'km' => $data['km'] ?? null,
+            'oilTemp' => $data['oilTemp'] ?? null,
+            'gps' => isset($data['gps']) ? Arr::only($data['gps'], ['latitude', 'longitude']) : null,
         ];
-    }
-
-    /**
-     * @throws InvalidTelemetryException
-     */
-    private function parseReadAt(mixed $value): DateTimeImmutable
-    {
-        if (! is_string($value) || preg_match(self::ISO_8601, $value) !== 1) {
-            throw new InvalidTelemetryException('V2', 'readAt ausente ou fora do formato ISO 8601.');
-        }
-
-        try {
-            $readAt = new DateTimeImmutable($value);
-        } catch (Throwable) {
-            throw new InvalidTelemetryException('V2', 'readAt não é uma data válida.');
-        }
-
-        $errors = DateTimeImmutable::getLastErrors();
-
-        if ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) {
-            throw new InvalidTelemetryException('V2', 'readAt não é uma data válida.');
-        }
-
-        $now = Carbon::now()->getTimestamp();
-        $timestamp = $readAt->getTimestamp();
-
-        if ($timestamp > $now + self::MAX_FUTURE_SECONDS) {
-            throw new InvalidTelemetryException('V2', 'readAt está mais de 1 minuto no futuro.');
-        }
-
-        if ($timestamp < $now - self::MAX_AGE_SECONDS) {
-            throw new InvalidTelemetryException('V2', 'readAt tem mais de 24 horas.');
-        }
-
-        return $readAt;
-    }
-
-    /**
-     * @throws InvalidTelemetryException
-     */
-    private function parseKm(mixed $value): ?int
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        if (! is_int($value) || $value < 0) {
-            throw new InvalidTelemetryException('V3', 'km tem de ser um inteiro >= 0.');
-        }
-
-        return $value;
-    }
-
-    /**
-     * @throws InvalidTelemetryException
-     */
-    private function parseOilTemp(mixed $value): int|float|null
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        if ((! is_int($value) && ! is_float($value)) || $value < -40 || $value > 200) {
-            throw new InvalidTelemetryException('V3', 'oilTemp tem de ser um número entre -40 e 200.');
-        }
-
-        return $value;
-    }
-
-    /**
-     * @return array{latitude: int|float, longitude: int|float}|null
-     *
-     * @throws InvalidTelemetryException
-     */
-    private function parseGps(mixed $value): ?array
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        if (! is_array($value) || array_is_list($value)) {
-            throw new InvalidTelemetryException('V3', 'gps tem de ser um objeto com latitude e longitude.');
-        }
-
-        $latitude = $value['latitude'] ?? null;
-        $longitude = $value['longitude'] ?? null;
-
-        if ($latitude === null || $longitude === null) {
-            throw new InvalidTelemetryException('V3', 'gps tem de ter latitude e longitude (nunca só uma).');
-        }
-
-        if ((! is_int($latitude) && ! is_float($latitude)) || $latitude < -90 || $latitude > 90) {
-            throw new InvalidTelemetryException('V3', 'latitude tem de estar entre -90 e 90.');
-        }
-
-        if ((! is_int($longitude) && ! is_float($longitude)) || $longitude < -180 || $longitude > 180) {
-            throw new InvalidTelemetryException('V3', 'longitude tem de estar entre -180 e 180.');
-        }
-
-        return ['latitude' => $latitude, 'longitude' => $longitude];
     }
 
     /**

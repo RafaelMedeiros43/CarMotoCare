@@ -33,7 +33,7 @@ final class MqttConnectionFactory
             ->setKeepAliveInterval(30)
             ->setConnectTimeout(10)
             ->setSocketTimeout(5)
-            // Reconnections are handled by the loop of the alerts:listen command.
+            // No reconnection here: if the connection is lost the command ends and Docker starts it again.
             ->setReconnectAutomatically(false);
     }
 }
