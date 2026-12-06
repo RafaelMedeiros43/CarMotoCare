@@ -32,17 +32,7 @@ final class VehiclesApiClient
 
         $this->ensureSuccessful($response, 'GET /obd-devices/{deviceId}');
 
-        $data = $response->json();
-
-        if (! is_array($data) || ! is_string($data['vehicleId'] ?? null) || ! is_string($data['userId'] ?? null)) {
-            throw new VehiclesApiException('GET /obd-devices/{deviceId} devolveu uma resposta inválida.');
-        }
-
-        return [
-            'deviceId' => is_string($data['deviceId'] ?? null) ? $data['deviceId'] : $deviceId,
-            'vehicleId' => $data['vehicleId'],
-            'userId' => $data['userId'],
-        ];
+        return $response->json();
     }
 
     /**
@@ -60,16 +50,7 @@ final class VehiclesApiClient
 
         $this->ensureSuccessful($response, 'GET /vehicles/{vehicleId}/readings/latest');
 
-        $data = $response->json();
-
-        if (! is_array($data)) {
-            throw new VehiclesApiException('GET /vehicles/{vehicleId}/readings/latest devolveu uma resposta inválida.');
-        }
-
-        return [
-            'km' => is_int($data['km'] ?? null) ? $data['km'] : null,
-            'readAt' => is_string($data['readAt'] ?? null) ? $data['readAt'] : null,
-        ];
+        return $response->json();
     }
 
     /**
@@ -108,23 +89,7 @@ final class VehiclesApiClient
 
         $this->ensureSuccessful($response, 'PUT /vehicles/{vehicleId}/mileage');
 
-        $data = $response->json();
-
-        if (
-            ! is_array($data)
-            || ! is_int($data['km'] ?? null)
-            || ! is_int($data['previousKm'] ?? null)
-            || ! array_key_exists('nextAlertKm', $data)
-            || ($data['nextAlertKm'] !== null && ! is_int($data['nextAlertKm']))
-        ) {
-            throw new VehiclesApiException('PUT /vehicles/{vehicleId}/mileage devolveu uma resposta inválida.');
-        }
-
-        return [
-            'km' => $data['km'],
-            'previousKm' => $data['previousKm'],
-            'nextAlertKm' => $data['nextAlertKm'],
-        ];
+        return $response->json();
     }
 
     private function http(): PendingRequest

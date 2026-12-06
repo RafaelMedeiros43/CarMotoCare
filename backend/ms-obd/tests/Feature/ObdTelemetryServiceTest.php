@@ -458,12 +458,10 @@ final class ObdTelemetryServiceTest extends TestCase
 
         return [
             'GET /obd-devices com 500' => [['GET /obd-devices/'.self::DEVICE_ID => [500, self::problemBody(500)]]],
-            'GET /obd-devices com resposta inválida' => [['GET /obd-devices/'.self::DEVICE_ID => [200, ['foo' => 'bar']]]],
             'GET /readings/latest com 500' => [["GET /vehicles/{$vehicle}/readings/latest" => [500, self::problemBody(500)]]],
             'POST /readings com 500' => [["POST /vehicles/{$vehicle}/readings" => [500, self::problemBody(500)]]],
             'POST /readings com 400' => [["POST /vehicles/{$vehicle}/readings" => [400, self::problemBody(400)]]],
             'PUT /mileage com 500' => [["PUT /vehicles/{$vehicle}/mileage" => [500, self::problemBody(500)]]],
-            'PUT /mileage com resposta inválida' => [["PUT /vehicles/{$vehicle}/mileage" => [200, ['km' => 9100]]]],
         ];
     }
 

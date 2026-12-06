@@ -6,7 +6,7 @@ namespace App\Services;
 
 use App\Clients\VehiclesApiClient;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Validator;
 use JsonException;
 use Throwable;
 
@@ -73,26 +73,20 @@ final class VehicleStateService
             return $this->discard('S1', 'o payload não é um objeto JSON.');
         }
 
-        // S2
-        $vehicleId = $data['vehicleId'] ?? null;
+        // S2 (vehicleId) e S3 (km e nextAlertKm)
+        $validator = Validator::make($data, [
+            'vehicleId' => ['required', 'uuid'],
+            'km' => ['required', 'integer:strict', 'min:0'],
+            'nextAlertKm' => ['nullable', 'integer:strict', 'min:0'],
+        ]);
 
-        if (! is_string($vehicleId) || ! Str::isUuid($vehicleId)) {
-            return $this->discard('S2', 'vehicleId ausente ou sem ser um UUID.');
+        if ($validator->fails()) {
+            $field = $validator->errors()->keys()[0];
+
+            return $this->discard($field === 'vehicleId' ? 'S2' : 'S3', sprintf('%s inválido.', $field));
         }
 
-        // S3
-        $km = $data['km'] ?? null;
-        $nextAlertKm = $data['nextAlertKm'] ?? null;
-
-        if (! is_int($km) || $km < 0) {
-            return $this->discard('S3', 'km tem de ser um inteiro >= 0.');
-        }
-
-        if ($nextAlertKm !== null && (! is_int($nextAlertKm) || $nextAlertKm < 0)) {
-            return $this->discard('S3', 'nextAlertKm tem de ser um inteiro >= 0 ou null.');
-        }
-
-        return ['vehicleId' => $vehicleId, 'km' => $km, 'nextAlertKm' => $nextAlertKm];
+        return ['vehicleId' => $data['vehicleId'], 'km' => $data['km'], 'nextAlertKm' => $data['nextAlertKm'] ?? null];
     }
 
     private function discard(string $rule, string $reason): null

@@ -25,12 +25,7 @@ final class VehiclesApiClient
      */
     public function pendingDeadlines(string $dueBefore): array
     {
-        return $this->list('/deadlines', ['dueBefore' => $dueBefore], [
-            'id' => 'is_string',
-            'vehicleId' => 'is_string',
-            'type' => fn (mixed $type): bool => in_array($type, ['IUC', 'SEGURO', 'INSPECAO'], true),
-            'dueDate' => 'is_string',
-        ]);
+        return $this->list('/deadlines', ['dueBefore' => $dueBefore]);
     }
 
     /**
@@ -43,12 +38,7 @@ final class VehiclesApiClient
      */
     public function partsDueWithinDays(int $days): array
     {
-        return $this->list('/parts', ['dueWithinDays' => $days, 'openAlert' => 'false'], [
-            'id' => 'is_string',
-            'vehicleId' => 'is_string',
-            'name' => 'is_string',
-            'nextDate' => 'is_string',
-        ]);
+        return $this->list('/parts', ['dueWithinDays' => $days, 'openAlert' => 'false']);
     }
 
     /**
@@ -67,12 +57,7 @@ final class VehiclesApiClient
             $query = ['vehicleId' => $vehicleId] + $query;
         }
 
-        return $this->list('/parts', $query, [
-            'id' => 'is_string',
-            'vehicleId' => 'is_string',
-            'name' => 'is_string',
-            'nextKm' => 'is_int',
-        ]);
+        return $this->list('/parts', $query);
     }
 
     /**
@@ -93,54 +78,22 @@ final class VehiclesApiClient
 
         $this->ensureSuccessful($response, 'POST /alerts');
 
-        $data = $response->json();
-
-        if (! is_array($data) || ! is_string($data['id'] ?? null) || ! is_string($data['userId'] ?? null)) {
-            throw new VehiclesApiException('POST /alerts devolveu uma resposta inválida.');
-        }
-
-        return $data;
+        return $response->json();
     }
 
     /**
-     * Pede uma lista e devolve, de cada item, só os campos dados. Um item sem um dos campos (ou com um valor que não
-     * passa a sua verificação) descarta a resposta inteira.
-     *
      * @param  array<string, mixed>  $query
-     * @param  array<string, callable(mixed): bool>  $fields  campo => verificação do valor
      * @return array<int, array<string, mixed>>
      *
      * @throws VehiclesApiException
      */
-    private function list(string $path, array $query, array $fields): array
+    private function list(string $path, array $query): array
     {
         $response = $this->send(fn (): Response => $this->http()->get($path, $query));
 
         $this->ensureSuccessful($response, 'GET '.$path);
 
-        $data = $response->json();
-
-        if (! is_array($data) || ! array_is_list($data)) {
-            throw new VehiclesApiException(sprintf('GET %s devolveu uma resposta inválida.', $path));
-        }
-
-        $items = [];
-
-        foreach ($data as $item) {
-            $picked = [];
-
-            foreach ($fields as $field => $isValid) {
-                if (! is_array($item) || ! $isValid($item[$field] ?? null)) {
-                    throw new VehiclesApiException(sprintf('GET %s devolveu um item sem %s válido.', $path, $field));
-                }
-
-                $picked[$field] = $item[$field];
-            }
-
-            $items[] = $picked;
-        }
-
-        return $items;
+        return $response->json();
     }
 
     private function http(): PendingRequest

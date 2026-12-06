@@ -194,36 +194,6 @@ final class DailyAlertsServiceTest extends TestCase
         Log::shouldHaveReceived('error')->once();
     }
 
-    /**
-     * @return array<string, array{string, array<int|string, mixed>}>
-     */
-    public static function invalidLists(): array
-    {
-        return [
-            'prazos que não são uma lista' => ['deadlines', ['message' => 'Erro.']],
-            // Com um prazo válido antes: a resposta é descartada inteira.
-            'prazo sem dueDate' => ['deadlines', [self::deadline('IUC', '2026-12-20'), ['dueDate' => null] + self::deadline('SEGURO', '2026-12-28')]],
-            'peça sem nextDate' => ['dueParts', [self::part(self::PART_OIL, 'Óleo e filtro de óleo', nextDate: null)]],
-            'peça sem nextKm' => ['kmParts', [self::part(self::PART_OIL, 'Óleo e filtro de óleo', nextKm: null)]],
-        ];
-    }
-
-    /**
-     * @param  array<int|string, mixed>  $body
-     */
-    #[DataProvider('invalidLists')]
-    public function test_invalid_sapi_response_discards_that_block(string $block, array $body): void
-    {
-        $this->fakeSapi(...[$block => $body]);
-
-        $result = $this->service->run();
-
-        $this->assertSame([], $this->postedAlerts());
-        $this->assertSame([], $this->publisher->published);
-        $this->assertSame(1, $result['failed']);
-        Log::shouldHaveReceived('error')->once();
-    }
-
     // ---------------------------------------------------------------------------------------------
     // Auxiliares
     // ---------------------------------------------------------------------------------------------
