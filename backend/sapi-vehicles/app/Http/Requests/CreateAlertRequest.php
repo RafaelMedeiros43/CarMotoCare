@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Alert;
+use App\Models\Deadline;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * POST /alerts (AlertCreate in docs/api/sapi-vehicles.yaml), called by the maintenance and alerts microservice.
@@ -11,23 +14,29 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class CreateAlertRequest extends FormRequest
 {
-    private const DEADLINE_TYPES = ['IUC', 'SEGURO', 'INSPECAO'];
-
-    public const TYPES = ['MANUTENCAO', ...self::DEADLINE_TYPES];
-
     public function rules(): array
     {
         return [
             'vehicleId' => ['required', 'uuid'],
-            'type' => ['required', 'in:'.implode(',', self::TYPES)],
+            'type' => ['required', Rule::in(Alert::TYPES)],
             // A deadline only fires by date.
-            'trigger' => ['required', $this->isForDeadline() ? 'in:DATA' : 'in:KM,DATA'],
+            'trigger' => ['required', Rule::in($this->isForDeadline() ? [Alert::TRIGGER_DATE] : Alert::TRIGGERS)],
             'title' => ['required', 'string', 'max:100'],
-            'partId' => ['required_if:type,MANUTENCAO', 'prohibited_unless:type,MANUTENCAO', 'nullable', 'uuid'],
-            'deadlineId' => ['required_unless:type,MANUTENCAO', 'prohibited_if:type,MANUTENCAO', 'nullable', 'uuid'],
+            'partId' => [
+                'required_if:type,'.Alert::TYPE_MAINTENANCE,
+                'prohibited_unless:type,'.Alert::TYPE_MAINTENANCE,
+                'nullable',
+                'uuid',
+            ],
+            'deadlineId' => [
+                'required_unless:type,'.Alert::TYPE_MAINTENANCE,
+                'prohibited_if:type,'.Alert::TYPE_MAINTENANCE,
+                'nullable',
+                'uuid',
+            ],
             // The value of the other trigger is optional and is kept. The maximum is the limit of the INTEGER column.
-            'targetKm' => ['required_if:trigger,KM', 'nullable', 'integer', 'min:0', 'max:2147483647'],
-            'dueDate' => ['required_if:trigger,DATA', 'nullable', 'date_format:Y-m-d'],
+            'targetKm' => ['required_if:trigger,'.Alert::TRIGGER_KM, 'nullable', 'integer', 'min:0', 'max:2147483647'],
+            'dueDate' => ['required_if:trigger,'.Alert::TRIGGER_DATE, 'nullable', 'date_format:Y-m-d'],
         ];
     }
 
@@ -62,6 +71,6 @@ class CreateAlertRequest extends FormRequest
 
     private function isForDeadline(): bool
     {
-        return in_array($this->input('type'), self::DEADLINE_TYPES, true);
+        return in_array($this->input('type'), Deadline::TYPES, true);
     }
 }

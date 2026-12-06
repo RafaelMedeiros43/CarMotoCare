@@ -14,6 +14,9 @@ class Maintenance extends Model
 {
     use HasUuids;
 
+    /** Valores de maintenances.type (enum na base de dados). */
+    public const TYPES = ['REVISAO_PERIODICA', 'MUDANCA_OLEO', 'SUBSTITUICAO_PNEUS', 'REPARACAO', 'AVARIA', 'OUTRO'];
+
     protected $fillable = [
         'vehicle_id',
         'type',

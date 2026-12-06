@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Vehicle;
+use Illuminate\Validation\Rule;
+
 /** GET /vehicles: X-User-Id plus the type, limit and offset query parameters. */
 class ListVehiclesRequest extends UserScopedRequest
 {
@@ -15,7 +18,7 @@ class ListVehiclesRequest extends UserScopedRequest
     public function rules(): array
     {
         return [
-            'type' => ['sometimes', 'string', 'in:CARRO,MOTO'],
+            'type' => ['sometimes', 'string', Rule::in(Vehicle::TYPES)],
             'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'offset' => ['sometimes', 'integer', 'min:0'],
         ];

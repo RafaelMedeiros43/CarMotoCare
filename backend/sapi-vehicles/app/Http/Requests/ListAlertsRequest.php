@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Alert;
+use Illuminate\Validation\Rule;
+
 /** GET /alerts: the optional X-User-Id header (sent by the eapi-web) and the vehicleId, status and type filters. */
 class ListAlertsRequest extends UserScopedRequest
 {
@@ -9,8 +12,8 @@ class ListAlertsRequest extends UserScopedRequest
     {
         return [
             'vehicleId' => ['sometimes', 'uuid'],
-            'status' => ['sometimes', 'in:ABERTO,FECHADO'],
-            'type' => ['sometimes', 'in:'.implode(',', CreateAlertRequest::TYPES)],
+            'status' => ['sometimes', Rule::in(Alert::STATUSES)],
+            'type' => ['sometimes', Rule::in(Alert::TYPES)],
         ];
     }
 

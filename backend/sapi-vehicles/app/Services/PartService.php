@@ -40,7 +40,7 @@ class PartService
      */
     public function filter(array $filters): Collection
     {
-        $openAlert = fn (Builder $alerts) => $alerts->where('status', 'ABERTO');
+        $openAlert = fn (Builder $alerts) => $alerts->where('status', Alert::STATUS_OPEN);
 
         return Part::query()
             // Without this, the id and the dates of vehicles would overwrite the ones of the part.
@@ -108,7 +108,7 @@ class PartService
         // isDirty compares after the casts, so "10000" over 10000 is not a change.
         $changed = $part->isDirty();
         if ($part->isDirty(['interval_km', 'interval_months'])) {
-            $part->interval_source = 'UTILIZADOR';
+            $part->interval_source = Part::SOURCE_USER;
         }
 
         DB::transaction(function () use ($part, $changed) {

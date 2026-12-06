@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\ProblemException;
+use App\Models\Alert;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -43,7 +44,7 @@ class VehicleService
             ->limit($limit)
             ->offset($offset)
             ->with('parts')
-            ->withCount(['alerts as open_alerts_count' => fn ($q) => $q->where('status', 'ABERTO')])
+            ->withCount(['alerts as open_alerts_count' => fn ($q) => $q->where('status', Alert::STATUS_OPEN)])
             ->get();
 
         return [$vehicles, $total];
@@ -135,7 +136,7 @@ class VehicleService
     {
         return $vehicle
             ->load('parts')
-            ->loadCount(['alerts as open_alerts_count' => fn ($q) => $q->where('status', 'ABERTO')]);
+            ->loadCount(['alerts as open_alerts_count' => fn ($q) => $q->where('status', Alert::STATUS_OPEN)]);
     }
 
     /**

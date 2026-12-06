@@ -15,13 +15,6 @@ use Throwable;
  */
 final class AlertPublisher
 {
-    public const CREATED = 'created';
-
-    /** 409: já há um alerta aberto para a peça ou o prazo, que já foi anunciado. */
-    public const EXISTING = 'existing';
-
-    public const FAILED = 'failed';
-
     /** Campos do Alert da SAPI que não vão no app/alert/created. */
     private const NOT_PUBLISHED = ['id', 'status', 'closedAt'];
 
@@ -32,10 +25,7 @@ final class AlertPublisher
         private readonly MqttPublisherInterface $publisher,
     ) {}
 
-    /**
-     * @return self::CREATED|self::EXISTING|self::FAILED
-     */
-    public function partByKm(string $vehicleId, string $partId, string $title, int $targetKm): string
+    public function partByKm(string $vehicleId, string $partId, string $title, int $targetKm): AlertOutcome
     {
         return $this->createAndPublish([
             'vehicleId' => $vehicleId,
@@ -50,10 +40,8 @@ final class AlertPublisher
     /**
      * Sem targetKm, mesmo que a peça também tenha limite em km: a página de Lembretes trata como alerta por km
      * todo o alerta que o tenha.
-     *
-     * @return self::CREATED|self::EXISTING|self::FAILED
      */
-    public function partByDate(string $vehicleId, string $partId, string $title, string $dueDate): string
+    public function partByDate(string $vehicleId, string $partId, string $title, string $dueDate): AlertOutcome
     {
         return $this->createAndPublish([
             'vehicleId' => $vehicleId,
@@ -67,9 +55,8 @@ final class AlertPublisher
 
     /**
      * @param  'IUC'|'SEGURO'|'INSPECAO'  $type
-     * @return self::CREATED|self::EXISTING|self::FAILED
      */
-    public function deadline(string $vehicleId, string $deadlineId, string $type, string $dueDate): string
+    public function deadline(string $vehicleId, string $deadlineId, string $type, string $dueDate): AlertOutcome
     {
         return $this->createAndPublish([
             'vehicleId' => $vehicleId,
@@ -85,15 +72,14 @@ final class AlertPublisher
      * Nunca lança exceções: cada alerta é tratado à parte e uma falha fica em log.
      *
      * @param  array<string, mixed>  $body  schema AlertCreate
-     * @return self::CREATED|self::EXISTING|self::FAILED
      */
-    private function createAndPublish(array $body): string
+    private function createAndPublish(array $body): AlertOutcome
     {
         try {
             $alert = $this->vehicles->createAlert($body);
 
             if ($alert === null) {
-                return self::EXISTING;
+                return AlertOutcome::Existing;
             }
 
             $payload = ['alertId' => $alert['id']] + array_diff_key($alert, array_flip(self::NOT_PUBLISHED));
@@ -105,14 +91,14 @@ final class AlertPublisher
                 false,
             );
 
-            return self::CREATED;
+            return AlertOutcome::Created;
         } catch (Throwable $e) {
             Log::error(
                 sprintf('Falha ao criar ou publicar o alerta: %s', $e->getMessage()),
                 array_intersect_key($body, array_flip(['vehicleId', 'partId', 'deadlineId'])) + ['exception' => $e::class],
             );
 
-            return self::FAILED;
+            return AlertOutcome::Failed;
         }
     }
 }

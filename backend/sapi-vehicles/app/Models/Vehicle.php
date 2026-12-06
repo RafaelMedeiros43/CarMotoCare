@@ -16,6 +16,13 @@ class Vehicle extends Model
 {
     use HasUuids;
 
+    /** Valores de vehicles.type (enum na base de dados). */
+    public const TYPE_CAR = 'CARRO';
+
+    public const TYPE_MOTORCYCLE = 'MOTO';
+
+    public const TYPES = [self::TYPE_CAR, self::TYPE_MOTORCYCLE];
+
     protected $fillable = [
         'user_id',
         'type',
@@ -85,7 +92,7 @@ class Vehicle extends Model
     {
         return $this->parts()
             ->whereNotNull('interval_km')
-            ->whereDoesntHave('alerts', fn (Builder $q) => $q->where('status', 'ABERTO'))
+            ->whereDoesntHave('alerts', fn (Builder $q) => $q->where('status', Alert::STATUS_OPEN))
             ->get()
             ->map(fn (Part $part) => $part->nextKm())
             ->min();

@@ -2,6 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Inspection;
+use App\Models\InspectionDeficiency;
+use Illuminate\Validation\Rule;
+
 /**
  * POST /vehicles/{vehicleId}/inspections (InspectionCreate in docs/api/sapi-vehicles.yaml).
  * The km is not in the body: it comes from the vehicle (InspectionService).
@@ -15,13 +19,13 @@ class CreateInspectionRequest extends UserScopedRequest
         return [
             // An inspection that has not happened yet cannot be registered.
             'date' => ['required', 'string', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'result' => ['required', 'string', 'in:APROVADA,REPROVADA'],
+            'result' => ['required', 'string', Rule::in(Inspection::RESULTS)],
             // min:0 (in MONEY): an inspection can cost nothing (CHECK amount >= 0 in the database).
             'amount' => ['required', ...CreateMaintenanceRequest::MONEY],
             'deficiencies' => ['sometimes', 'array', 'max:'.self::DEFICIENCIES_MAX],
             'deficiencies.*' => ['array'],
             'deficiencies.*.description' => ['required', 'string', 'max:255'],
-            'deficiencies.*.severity' => ['required', 'string', 'in:LIGEIRA,GRAVE'],
+            'deficiencies.*.severity' => ['required', 'string', Rule::in(InspectionDeficiency::SEVERITIES)],
         ];
     }
 

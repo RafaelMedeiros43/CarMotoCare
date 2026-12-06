@@ -30,28 +30,28 @@ final class DailyAlertsService
      */
     public function run(): array
     {
-        $this->counts = [AlertPublisher::CREATED => 0, AlertPublisher::EXISTING => 0, AlertPublisher::FAILED => 0];
+        $this->counts = [AlertOutcome::Created->value => 0, AlertOutcome::Existing->value => 0, AlertOutcome::Failed->value => 0];
         $days = (int) config('alerts.days_ahead', 30);
 
         // 1. Prazos (IUC, seguro, inspeção) até hoje + N dias. "Hoje" é a data UTC (config/app.php).
         $this->block(
             'os prazos',
             fn (): array => $this->vehicles->pendingDeadlines(today()->addDays($days)->toDateString()),
-            fn (array $deadline): string => $this->alerts->deadline($deadline['vehicleId'], $deadline['id'], $deadline['type'], $deadline['dueDate']),
+            fn (array $deadline): AlertOutcome => $this->alerts->deadline($deadline['vehicleId'], $deadline['id'], $deadline['type'], $deadline['dueDate']),
         );
 
         // 2. Peças com data prevista até daqui a N dias.
         $this->block(
             'as peças por data',
             fn (): array => $this->vehicles->partsDueWithinDays($days),
-            fn (array $part): string => $this->alerts->partByDate($part['vehicleId'], $part['id'], $part['name'], $part['nextDate']),
+            fn (array $part): AlertOutcome => $this->alerts->partByDate($part['vehicleId'], $part['id'], $part['name'], $part['nextDate']),
         );
 
         // 3. Peças por km de todos os veículos: os parados não publicam estados.
         $this->block(
             'as peças por km',
             fn (): array => $this->vehicles->partsNeedingKmAlert(null, (int) config('alerts.km_threshold', 1000)),
-            fn (array $part): string => $this->alerts->partByKm($part['vehicleId'], $part['id'], $part['name'], $part['nextKm']),
+            fn (array $part): AlertOutcome => $this->alerts->partByKm($part['vehicleId'], $part['id'], $part['name'], $part['nextKm']),
         );
 
         return $this->counts;
@@ -61,7 +61,7 @@ final class DailyAlertsService
      * Pede uma lista à SAPI e cria um alerta por item. Se a lista falhar, conta uma falha e passa ao bloco seguinte.
      *
      * @param  Closure(): array<int, array<string, mixed>>  $list
-     * @param  Closure(array<string, mixed>): string  $alert  devolve um resultado do AlertPublisher
+     * @param  Closure(array<string, mixed>): AlertOutcome  $alert
      */
     private function block(string $name, Closure $list, Closure $alert): void
     {
@@ -72,13 +72,13 @@ final class DailyAlertsService
                 sprintf('Falha ao pedir %s à SAPI: %s', $name, $e->getMessage()),
                 ['exception' => $e::class],
             );
-            $this->counts[AlertPublisher::FAILED]++;
+            $this->counts[AlertOutcome::Failed->value]++;
 
             return;
         }
 
         foreach ($items as $item) {
-            $this->counts[$alert($item)]++;
+            $this->counts[$alert($item)->value]++;
         }
     }
 }

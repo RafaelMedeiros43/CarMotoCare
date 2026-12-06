@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Vehicle;
 use Illuminate\Validation\Rule;
 
 /**
@@ -24,7 +25,7 @@ class CreateVehicleRequest extends UserScopedRequest
     public function rules(): array
     {
         return [
-            'type' => ['required', 'string', 'in:CARRO,MOTO'],
+            'type' => ['required', 'string', Rule::in(Vehicle::TYPES)],
             'brand' => ['required', 'string', 'min:1', 'max:50'],
             'model' => ['required', 'string', 'min:1', 'max:50'],
             'firstRegistration' => ['required', 'string', 'regex:'.self::YEAR_MONTH],

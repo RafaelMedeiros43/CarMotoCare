@@ -17,6 +17,9 @@ class Part extends Model
 {
     use HasUuids;
 
+    /** interval_source quando o utilizador muda o intervalo (o outro valor, CATALOGO, é o da base de dados por defeito). */
+    public const SOURCE_USER = 'UTILIZADOR';
+
     protected $fillable = [
         'vehicle_id',
         'name',
