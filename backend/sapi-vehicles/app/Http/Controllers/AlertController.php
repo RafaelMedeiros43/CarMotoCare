@@ -31,6 +31,6 @@ class AlertController extends Controller
     /** GET /alerts/{alertId} */
     public function show(ShowVehicleRequest $request, string $alertId): AlertResource
     {
-        return new AlertResource($this->alerts->find($alertId, $request->userId()));
+        return new AlertResource($this->alerts->find($request->userId(), $alertId));
     }
 }

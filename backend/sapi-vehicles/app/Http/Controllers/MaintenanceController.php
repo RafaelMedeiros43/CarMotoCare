@@ -17,13 +17,13 @@ class MaintenanceController extends Controller
     /** GET /vehicles/{vehicleId}/maintenances */
     public function index(ShowVehicleRequest $request, string $vehicleId): AnonymousResourceCollection
     {
-        return MaintenanceResource::collection($this->maintenances->list($vehicleId, $request->userId()));
+        return MaintenanceResource::collection($this->maintenances->list($request->userId(), $vehicleId));
     }
 
     /** POST /vehicles/{vehicleId}/maintenances */
     public function store(CreateMaintenanceRequest $request, string $vehicleId): JsonResponse
     {
-        [$maintenance, $closedAlertIds] = $this->maintenances->create($vehicleId, $request->userId(), $request->validated());
+        [$maintenance, $closedAlertIds] = $this->maintenances->create($request->userId(), $vehicleId, $request->validated());
 
         // MaintenanceCreated: the maintenance plus the alerts closed by it.
         return response()->json(
@@ -35,14 +35,14 @@ class MaintenanceController extends Controller
     /** GET /vehicles/{vehicleId}/maintenances/{maintenanceId} */
     public function show(ShowVehicleRequest $request, string $vehicleId, string $maintenanceId): MaintenanceResource
     {
-        return new MaintenanceResource($this->maintenances->find($vehicleId, $maintenanceId, $request->userId()));
+        return new MaintenanceResource($this->maintenances->find($request->userId(), $vehicleId, $maintenanceId));
     }
 
     /** PATCH /vehicles/{vehicleId}/maintenances/{maintenanceId} */
     public function update(UpdateMaintenanceRequest $request, string $vehicleId, string $maintenanceId): MaintenanceResource
     {
         return new MaintenanceResource(
-            $this->maintenances->update($vehicleId, $maintenanceId, $request->userId(), $request->validated())
+            $this->maintenances->update($request->userId(), $vehicleId, $maintenanceId, $request->validated())
         );
     }
 }

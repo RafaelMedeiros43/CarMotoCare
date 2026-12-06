@@ -17,9 +17,9 @@ class ExpenseService
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      * @return Collection<int, Expense>
      */
-    public function listForVehicle(string $vehicleId, ?string $userId = null): Collection
+    public function listForVehicle(?string $userId, string $vehicleId): Collection
     {
-        $vehicle = Vehicle::findFor($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($userId, $vehicleId);
 
         return Expense::query()
             ->where('vehicle_id', $vehicle->id)

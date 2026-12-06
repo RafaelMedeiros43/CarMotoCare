@@ -23,10 +23,10 @@ class ObdReadingService
      * @param  array<string, mixed>  $data  validated by CreateReadingRequest (km, oilTemp and gps may be absent)
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      */
-    public function store(string $vehicleId, ?string $userId, array $data): ObdReading
+    public function store(?string $userId, string $vehicleId, array $data): ObdReading
     {
         return DB::transaction(function () use ($vehicleId, $userId, $data) {
-            $vehicle = Vehicle::findFor($vehicleId, $userId);
+            $vehicle = Vehicle::findFor($userId, $vehicleId);
             // In UTC because Eloquent sends the date to the database without the offset (Y-m-d H:i:s).
             $readAt = Carbon::parse($data['readAt'])->utc();
 
@@ -58,7 +58,7 @@ class ObdReadingService
      *
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      */
-    public function latest(string $vehicleId, ?string $userId): ObdReading
+    public function latest(?string $userId, string $vehicleId): ObdReading
     {
         // Not Vehicle::findFor: it also loads the paired device in the same query.
         $vehicle = Vehicle::query()->ownedBy($userId)->with('obdDevice')->findOrFail($vehicleId);

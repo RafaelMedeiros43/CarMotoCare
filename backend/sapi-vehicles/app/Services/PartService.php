@@ -21,9 +21,9 @@ class PartService
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      * @return Collection<int, Part>
      */
-    public function listForVehicle(string $vehicleId, ?string $userId = null): Collection
+    public function listForVehicle(?string $userId, string $vehicleId): Collection
     {
-        $vehicle = Vehicle::findFor($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($userId, $vehicleId);
 
         $parts = $vehicle->parts()->orderBy('created_at')->orderBy('id')->get();
 
@@ -75,9 +75,9 @@ class PartService
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      * @param  array{intervalKm?: ?int, intervalMonths?: ?int, lastServiceDate?: string, lastServiceKm?: int}  $data
      */
-    public function update(string $vehicleId, string $partId, ?string $userId, array $data): Part
+    public function update(?string $userId, string $vehicleId, string $partId, array $data): Part
     {
-        $vehicle = Vehicle::findFor($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($userId, $vehicleId);
         $part = $vehicle->parts()->findOrFail($partId);
 
         $columns = [

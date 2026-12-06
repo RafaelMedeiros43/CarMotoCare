@@ -47,7 +47,7 @@ class Vehicle extends Model
     }
 
     /** The vehicle of the user, or 404. With no user (internal callers, e.g. microservices) it is any vehicle. */
-    public static function findFor(string $vehicleId, ?string $userId): self
+    public static function findFor(?string $userId, string $vehicleId): self
     {
         return static::query()->ownedBy($userId)->findOrFail($vehicleId);
     }

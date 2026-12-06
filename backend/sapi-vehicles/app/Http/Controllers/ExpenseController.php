@@ -14,6 +14,6 @@ class ExpenseController extends Controller
     /** GET /vehicles/{vehicleId}/expenses */
     public function index(ShowVehicleRequest $request, string $vehicleId): AnonymousResourceCollection
     {
-        return ExpenseResource::collection($this->expenses->listForVehicle($vehicleId, $request->userId()));
+        return ExpenseResource::collection($this->expenses->listForVehicle($request->userId(), $vehicleId));
     }
 }

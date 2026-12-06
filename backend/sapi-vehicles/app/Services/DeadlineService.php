@@ -21,9 +21,9 @@ class DeadlineService
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      * @return Collection<int, Deadline>
      */
-    public function listForVehicle(string $vehicleId, ?string $userId = null): Collection
+    public function listForVehicle(?string $userId, string $vehicleId): Collection
     {
-        $vehicle = Vehicle::findFor($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($userId, $vehicleId);
 
         $pending = $vehicle->deadlines()->where('status', Deadline::STATUS_PENDING)->orderBy('due_date')->orderBy('id')->get();
         $paid = $vehicle->deadlines()->where('status', '<>', Deadline::STATUS_PENDING)->orderByDesc('due_date')->orderBy('id')->get();
@@ -36,9 +36,9 @@ class DeadlineService
      *
      * @param  array{type: string, dueDate: string}  $data
      */
-    public function create(string $vehicleId, ?string $userId, array $data): Deadline
+    public function create(?string $userId, string $vehicleId, array $data): Deadline
     {
-        $vehicle = Vehicle::findFor($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($userId, $vehicleId);
 
         try {
             return DB::transaction(function () use ($vehicle, $data) {
@@ -70,9 +70,9 @@ class DeadlineService
      * @param  array{amount: int|float|string, paidAt: string, validUntil: string, description?: ?string}  $data
      * @return array{0: Deadline, 1: Deadline, 2: array<int, string>}
      */
-    public function pay(string $vehicleId, string $deadlineId, ?string $userId, array $data): array
+    public function pay(?string $userId, string $vehicleId, string $deadlineId, array $data): array
     {
-        $vehicle = Vehicle::findFor($vehicleId, $userId);
+        $vehicle = Vehicle::findFor($userId, $vehicleId);
 
         return DB::transaction(function () use ($vehicle, $deadlineId, $data) {
             // The lock makes a second payment of the same deadline wait, and then see it already paid (409).

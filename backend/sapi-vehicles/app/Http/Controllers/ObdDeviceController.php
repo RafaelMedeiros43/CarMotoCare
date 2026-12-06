@@ -18,8 +18,8 @@ class ObdDeviceController extends Controller
     public function pair(PairObdDeviceRequest $request, string $vehicleId): JsonResponse
     {
         $device = $this->devices->pair(
-            $vehicleId,
             $request->userId(),
+            $vehicleId,
             $request->validated('deviceId'),
             $request->validated('name'),
         );
@@ -31,13 +31,13 @@ class ObdDeviceController extends Controller
     /** GET /vehicles/{vehicleId}/obd-device */
     public function show(ShowVehicleRequest $request, string $vehicleId): ObdDeviceResource
     {
-        return new ObdDeviceResource($this->devices->find($vehicleId, $request->userId()));
+        return new ObdDeviceResource($this->devices->find($request->userId(), $vehicleId));
     }
 
     /** DELETE /vehicles/{vehicleId}/obd-device */
     public function destroy(ShowVehicleRequest $request, string $vehicleId): Response
     {
-        $this->devices->unpair($vehicleId, $request->userId());
+        $this->devices->unpair($request->userId(), $vehicleId);
 
         return response()->noContent();
     }

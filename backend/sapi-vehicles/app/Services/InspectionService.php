@@ -24,9 +24,9 @@ class InspectionService
      * @param  ?string  $userId  if given, the vehicle must belong to this user (otherwise 404)
      * @return Collection<int, Inspection>
      */
-    public function list(string $vehicleId, ?string $userId = null): Collection
+    public function list(?string $userId, string $vehicleId): Collection
     {
-        return Vehicle::findFor($vehicleId, $userId)
+        return Vehicle::findFor($userId, $vehicleId)
             ->inspections()
             ->with('deficiencies')
             ->orderByDesc('date')
@@ -35,9 +35,9 @@ class InspectionService
             ->get();
     }
 
-    public function find(string $vehicleId, string $inspectionId, ?string $userId = null): Inspection
+    public function find(?string $userId, string $vehicleId, string $inspectionId): Inspection
     {
-        return Vehicle::findFor($vehicleId, $userId)
+        return Vehicle::findFor($userId, $vehicleId)
             ->inspections()
             ->with('deficiencies')
             ->findOrFail($inspectionId);
@@ -56,7 +56,7 @@ class InspectionService
      * @param  array{date: string, result: string, amount: int|float|string, deficiencies?: array<int, array{description: string, severity: string}>}  $data
      * @return array{0: Inspection, 1: ?Deadline, 2: array<int, string>}
      */
-    public function create(string $vehicleId, ?string $userId, array $data): array
+    public function create(?string $userId, string $vehicleId, array $data): array
     {
         return DB::transaction(function () use ($vehicleId, $userId, $data) {
             // Not Vehicle::findFor: the lock makes a second inspection of the same vehicle wait for this one, so both

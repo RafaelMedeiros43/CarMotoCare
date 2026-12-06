@@ -19,13 +19,13 @@ class InspectionController extends Controller
     /** GET /vehicles/{vehicleId}/inspections */
     public function index(ShowVehicleRequest $request, string $vehicleId): AnonymousResourceCollection
     {
-        return InspectionResource::collection($this->inspections->list($vehicleId, $request->userId()));
+        return InspectionResource::collection($this->inspections->list($request->userId(), $vehicleId));
     }
 
     /** POST /vehicles/{vehicleId}/inspections */
     public function store(CreateInspectionRequest $request, string $vehicleId): JsonResponse
     {
-        [$inspection, $next, $closedAlertIds] = $this->inspections->create($vehicleId, $request->userId(), $request->validated());
+        [$inspection, $next, $closedAlertIds] = $this->inspections->create($request->userId(), $vehicleId, $request->validated());
 
         // InspectionCreated: the inspection plus the next deadline (only when approved) and the alerts it closed.
         return response()->json([
@@ -38,7 +38,7 @@ class InspectionController extends Controller
     /** GET /vehicles/{vehicleId}/inspections/{inspectionId} */
     public function show(ShowVehicleRequest $request, string $vehicleId, string $inspectionId): InspectionResource
     {
-        return new InspectionResource($this->inspections->find($vehicleId, $inspectionId, $request->userId()));
+        return new InspectionResource($this->inspections->find($request->userId(), $vehicleId, $inspectionId));
     }
 
     /** GET /inspections */

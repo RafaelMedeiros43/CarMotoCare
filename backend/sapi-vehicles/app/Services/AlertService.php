@@ -82,7 +82,7 @@ class AlertService
     /**
      * @param  ?string  $userId  if given, the alert must be of a vehicle of this user (otherwise 404)
      */
-    public function find(string $alertId, ?string $userId = null): Alert
+    public function find(?string $userId, string $alertId): Alert
     {
         return $this->visibleTo($userId)->findOrFail($alertId);
     }
