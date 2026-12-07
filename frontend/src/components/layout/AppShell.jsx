@@ -16,7 +16,10 @@ const NAV = [
   { to: '/inspecao', label: 'Inspeção', icon: 'clipboard' },
 ]
 
-const TITLES = Object.fromEntries(NAV.map((n) => [n.to, n.label]))
+// Só aparece para contas ADMIN (role vem de GET /users/me)
+const ADMIN_ITEM = { to: '/admin', label: 'Administração', icon: 'shieldCheck' }
+
+const TITLES = Object.fromEntries([...NAV, ADMIN_ITEM].map((n) => [n.to, n.label]))
 TITLES['/veiculos/novo'] = 'Adicionar veículo'
 TITLES['/conta'] = 'Conta'
 TITLES['/ajuda'] = 'Ajuda'
@@ -81,7 +84,7 @@ export default function AppShell() {
         </div>
 
         <nav className="app-side__nav" aria-label="Áreas">
-          {NAV.map((item) => (
+          {(user?.role === 'ADMIN' ? [...NAV, ADMIN_ITEM] : NAV).map((item) => (
             <NavLink key={item.to} to={item.to} className={({ isActive }) => `app-side__link${isActive || areaOf(pathname) === item.to ? ' is-active' : ''}`}>
               <Icon name={item.icon} size={18} />{item.label}</NavLink> ))}
         </nav>
