@@ -1,14 +1,14 @@
 <?php
 
-use App\Http\Controllers\AlertController;
-use App\Http\Controllers\DeadlineController;
-use App\Http\Controllers\ExpenseController;
-use App\Http\Controllers\InspectionController;
-use App\Http\Controllers\MaintenanceController;
-use App\Http\Controllers\ObdDeviceController;
-use App\Http\Controllers\ObdReadingController;
-use App\Http\Controllers\PartController;
-use App\Http\Controllers\VehicleController;
+use App\Http\Controllers\Alerts\AlertController;
+use App\Http\Controllers\Costs\DeadlineController;
+use App\Http\Controllers\Costs\ExpenseController;
+use App\Http\Controllers\Obd\ObdDeviceController;
+use App\Http\Controllers\Obd\ObdReadingController;
+use App\Http\Controllers\Servicing\InspectionController;
+use App\Http\Controllers\Servicing\MaintenanceController;
+use App\Http\Controllers\Vehicles\PartController;
+use App\Http\Controllers\Vehicles\VehicleController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => ['status' => 'UP']);
