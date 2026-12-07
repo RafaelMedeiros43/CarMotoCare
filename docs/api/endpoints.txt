@@ -1,6 +1,6 @@
                           CarMotoCare - Endpoints por API
                 (v7, com as alterações da SAPI Veículos v8 de 22 nov. 2026)
-68 endpoints: EAPI Web 29 · SAPI Veículos 32 · SAPI Utilizadores 5 · SAPI Oficinas 2
+66 endpoints: EAPI Web 29 · SAPI Veículos 30 · SAPI Utilizadores 5 · SAPI Oficinas 2
 
 
 EAPI Web (29)
@@ -58,7 +58,7 @@ GET      /alerts                                            Listar alertas de to
 GET      /workshops                                         Pesquisar oficinas próximas (OpenStreetMap/Overpass)
 
 
-SAPI Veículos (32)
+SAPI Veículos (30)
 Método   Caminho                                            Funcionalidade
 GET      /health                                            Estado da API
 GET      /vehicles                                          Listar os veículos do utilizador, com nextService e openAlerts
@@ -93,13 +93,10 @@ POST     /vehicles/{vehicleId}/inspections                  Registar inspeção 
                                                             e cria o prazo seguinte; se reprovada, o prazo continua pendente
 GET      /vehicles/{vehicleId}/inspections/{inspectionId}   Ver os detalhes de uma inspeção (resultado, validade, valor pago
                                                             e deficiências)
-GET      /inspections                                       Inspeções a vencer de todos os veículos, isto é, os prazos de
-                                                            inspeção pendentes (microserviço)
 GET      /vehicles/{vehicleId}/expenses                     Despesas totais do veículo (id, category, date, amount,
                                                             description, km em manutenção)
 GET      /alerts                                            Listar alertas
 POST     /alerts                                            Criar alerta (microserviço de alertas)
-GET      /alerts/{alertId}                                  Ver alerta (os alertas trazem userId)
 PUT      /vehicles/{vehicleId}/obd-device                   Emparelhar (ou substituir) o dispositivo OBD
 GET      /vehicles/{vehicleId}/obd-device                   Ver o dispositivo emparelhado
 DELETE   /vehicles/{vehicleId}/obd-device                   Desemparelhar o dispositivo

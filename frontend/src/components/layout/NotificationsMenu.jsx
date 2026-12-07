@@ -5,13 +5,15 @@ import { daysUntil, formatDate, formatKm, timeAgo } from '../../lib/format.js'
 import './notifications.css'
 
 // Figma: "27 Inspeção — Notificações abertas". Alertas abertos (GET /alerts) com o veículo e há quanto tempo criadas
-// "Marcar todas como lidas" só guarda no browser (a API não tem endpoint para fechar alertasq fecham-se ao registar a intervenção)
+// "Marcar todas como lidas" só guarda no browser (a API não tem endpoint para fechar alertas: fecham-se ao registar a intervenção)
 
 const READ_KEY = 'cmc-alerts-read'
 const readIds = () => { try { return JSON.parse(localStorage.getItem(READ_KEY) ?? '[]') } catch { return [] } }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 const dueIn = (days) => (days < 0 ? `em atraso há ${plural(-days, 'dia', 'dias')}` : `em ${plural(days, 'dia', 'dias')}`)
+// Negativo: a peça já passou da km de troca (como em Lembretes)
+const kmLeft = (km) => (km < 0 ? `passaram ${formatKm(-km)}` : `faltam ${formatKm(km)}`)
 
 function describe(alert) {
   const days = alert.dueDate ? daysUntil(alert.dueDate) : null
@@ -22,7 +24,7 @@ function describe(alert) {
     // Manutenção: sem targetKm é um alerta por data (peça com intervalo em meses, tarefa diária do ms-alerts)
     default: return alert.targetKm == null
       ? { icon: 'wrench', title: `${alert.title} a trocar ${dueIn(days)}`, detail: formatDate(alert.dueDate) }
-      : { icon: 'wrench', title: `${alert.title} aos ${formatKm(alert.targetKm)} a aproximar-se`, detail: `faltam ${formatKm(alert.kmRemaining)}` }
+      : { icon: 'wrench', title: `${alert.title} aos ${formatKm(alert.targetKm)} ${alert.kmRemaining < 0 ? 'em atraso' : 'a aproximar-se'}`, detail: kmLeft(alert.kmRemaining) }
   }
 }
 

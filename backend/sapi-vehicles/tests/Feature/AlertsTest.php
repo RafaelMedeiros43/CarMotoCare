@@ -13,7 +13,7 @@ use Tests\TestCase;
 
 /**
  * Alertas (docs/api/sapi-vehicles.yaml): POST /alerts é do Microserviço Manutenção e Alertas;
- * GET /alerts e GET /alerts/{alertId} também servem a eapi-web (com X-User-Id).
+ * GET /alerts também serve a eapi-web (com X-User-Id).
  */
 class AlertsTest extends TestCase
 {
@@ -295,7 +295,7 @@ class AlertsTest extends TestCase
         $this->assertDatabaseCount('alerts', 0);
     }
 
-    // ---------- GET /alerts e GET /alerts/{alertId} ----------
+    // ---------- GET /alerts ----------
 
     public function test_list_returns_the_alerts_of_the_user_newest_first(): void
     {
@@ -347,14 +347,11 @@ class AlertsTest extends TestCase
 
     public function test_invalid_filters_and_user_header_are_400(): void
     {
-        $alert = $this->alert($this->part($this->vehicle()));
-
         $cases = [
             ['vehicleId', '/alerts?vehicleId=abc', []],
             ['status', '/alerts?status=PENDENTE', []],
             ['type', '/alerts?type=IPO', []],
             ['X-User-Id', '/alerts', $this->headers('abc')],
-            ['X-User-Id', "/alerts/{$alert->id}", $this->headers('abc')],
         ];
 
         foreach ($cases as [$field, $url, $headers]) {
@@ -362,46 +359,5 @@ class AlertsTest extends TestCase
 
             $this->assertSame([400, $field], [$response->status(), $response->json('errors.0.field')], $url);
         }
-    }
-
-    public function test_shows_an_alert_with_or_without_the_user_header(): void
-    {
-        $userId = $this->user();
-        $deadline = $this->deadline($this->vehicle($userId));
-        $alert = $this->alert($deadline);
-
-        foreach ([$this->headers($userId), []] as $headers) {
-            $this->getJson("/alerts/{$alert->id}", $headers)
-                ->assertOk()
-                ->assertExactJson([
-                    'id' => $alert->id,
-                    'vehicleId' => $deadline->vehicle_id,
-                    'userId' => $userId,
-                    'type' => 'IUC',
-                    'trigger' => 'DATA',
-                    'status' => 'ABERTO',
-                    'title' => 'Alerta',
-                    'partId' => null,
-                    'deadlineId' => $deadline->id,
-                    'dueDate' => '2026-11-01',
-                    'targetKm' => null,
-                    'kmRemaining' => null,
-                    'createdAt' => '2026-11-25T12:00:00Z',
-                    'closedAt' => null,
-                ]);
-        }
-    }
-
-    public function test_show_of_another_users_unknown_or_malformed_alert_is_404(): void
-    {
-        $userId = $this->user();
-        $alert = $this->alert($this->part($this->vehicle($userId)));
-
-        // Controlo: a rota existe e o dono vê o alerta.
-        $this->getJson("/alerts/{$alert->id}", $this->headers($userId))->assertOk();
-
-        $this->getJson("/alerts/{$alert->id}", $this->headers($this->user()))->assertNotFound();
-        $this->getJson('/alerts/'.Str::uuid())->assertNotFound();
-        $this->getJson('/alerts/abc')->assertNotFound();
     }
 }

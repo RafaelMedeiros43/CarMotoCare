@@ -102,23 +102,6 @@ class InspectionService
     }
 
     /**
-     * Pending INSPECAO deadlines of every vehicle, nearest date first, with the vehicle (for the alerts microservice).
-     *
-     * @return Collection<int, Deadline>
-     */
-    public function listPending(?string $dueBefore): Collection
-    {
-        return Deadline::query()
-            ->with('vehicle')
-            ->where('type', Deadline::TYPE_INSPECTION)
-            ->where('status', Deadline::STATUS_PENDING)
-            ->when($dueBefore !== null, fn ($q) => $q->where('due_date', '<=', $dueBefore))
-            ->orderBy('due_date')
-            ->orderBy('id')
-            ->get();
-    }
-
-    /**
      * Validity of an approved inspection, counted from its date. A MOTO: 2 years. A CARRO: 2 years while it is at
      * most 8 years old on that new date, then 1 year. The age is counted in months, because firstRegistration
      * only has the year and the month (AAAA-MM). NoOverflow: 29 February becomes 28 February, not 1 March.

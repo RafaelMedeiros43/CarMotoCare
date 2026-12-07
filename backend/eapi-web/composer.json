@@ -10,7 +10,6 @@
         "firebase/php-jwt": "^7.2",
         "laravel/framework": "^13.17",
         "laravel/reverb": "^1.14",
-        "laravel/sanctum": "^4.0",
         "laravel/tinker": "^3.0",
         "php-mqtt/client": "^2.3"
     },
@@ -25,9 +24,7 @@
     },
     "autoload": {
         "psr-4": {
-            "App\\": "app/",
-            "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "App\\": "app/"
         }
     },
     "autoload-dev": {
