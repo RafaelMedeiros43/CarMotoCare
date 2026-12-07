@@ -3,11 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CreateInspectionRequest;
-use App\Http\Requests\ListPendingInspectionsRequest;
 use App\Http\Requests\UserIdRequest;
 use App\Http\Resources\DeadlineResource;
 use App\Http\Resources\InspectionResource;
-use App\Http\Resources\PendingInspectionResource;
 use App\Services\InspectionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -39,11 +37,5 @@ class InspectionController extends Controller
     public function show(UserIdRequest $request, string $vehicleId, string $inspectionId): InspectionResource
     {
         return new InspectionResource($this->inspections->find($request->userId(), $vehicleId, $inspectionId));
-    }
-
-    /** GET /inspections */
-    public function pending(ListPendingInspectionsRequest $request): AnonymousResourceCollection
-    {
-        return PendingInspectionResource::collection($this->inspections->listPending($request->validated('dueBefore')));
     }
 }

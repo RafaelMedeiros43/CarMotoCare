@@ -59,13 +59,9 @@ Route::get('/obd-devices/{deviceId}', [ObdDeviceController::class, 'lookup'])
 // Pending deadlines of every vehicle (for the alerts microservice; no X-User-Id).
 Route::get('/deadlines', [DeadlineController::class, 'pending']);
 
-// Pending inspection deadlines of every vehicle, with the vehicle (for the alerts microservice; no X-User-Id).
-Route::get('/inspections', [InspectionController::class, 'pending']);
-
 // Parts of every vehicle, by filter (for the alerts microservice; no X-User-Id).
 Route::get('/parts', [PartController::class, 'filter']);
 
 // Alerts: created by the alerts microservice, read also by the eapi-web. There is no way to close one by hand (R9).
 Route::get('/alerts', [AlertController::class, 'index']);
 Route::post('/alerts', [AlertController::class, 'store']);
-Route::get('/alerts/{alertId}', [AlertController::class, 'show'])->whereUuid('alertId');

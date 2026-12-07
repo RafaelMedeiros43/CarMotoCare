@@ -43,16 +43,6 @@ class JwtService
     }
 
     /**
-     * Validates the signature and expiry and returns the user id (claim "sub").
-     *
-     * @throws ProblemException 401 if the token is invalid or expired
-     */
-    public function userIdFrom(string $token): string
-    {
-        return $this->claimsFrom($token)['userId'];
-    }
-
-    /**
      * Validates the signature and expiry and returns the user id (claim "sub") and the role (claim "role").
      * The algorithm is fixed to HS256, so tokens with another algorithm (e.g. "none") are refused.
      *

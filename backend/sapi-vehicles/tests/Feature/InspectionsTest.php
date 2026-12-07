@@ -12,8 +12,8 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * Inspeções (docs/api/sapi-vehicles.yaml): GET/POST /vehicles/{vehicleId}/inspections,
- * GET /vehicles/{vehicleId}/inspections/{inspectionId} e GET /inspections.
+ * Inspeções (docs/api/sapi-vehicles.yaml): GET/POST /vehicles/{vehicleId}/inspections e
+ * GET /vehicles/{vehicleId}/inspections/{inspectionId}.
  */
 class InspectionsTest extends TestCase
 {
@@ -50,14 +50,13 @@ class InspectionsTest extends TestCase
         ]);
     }
 
-    private function deadline(Vehicle $vehicle, string $type, string $dueDate, bool $paid = false): Deadline
+    private function deadline(Vehicle $vehicle, string $type, string $dueDate): Deadline
     {
         return Deadline::create([
             'vehicle_id' => $vehicle->id,
             'type' => $type,
-            'status' => $paid ? 'CONCLUIDO' : 'PENDENTE',
+            'status' => 'PENDENTE',
             'due_date' => $dueDate,
-            'paid_at' => $paid ? '2024-11-20' : null,
         ]);
     }
 
@@ -330,36 +329,5 @@ class InspectionsTest extends TestCase
         $this->getJson("{$path}/{$fromOtherVehicle->id}", $this->headers($userId))->assertNotFound();
         $this->getJson("{$path}/".Str::uuid())->assertNotFound();
         $this->getJson("{$path}/not-a-uuid")->assertNotFound();
-    }
-
-    // ---------- GET /inspections ----------
-
-    public function test_pending_inspections_returns_the_pending_inspection_deadlines_with_the_vehicle(): void
-    {
-        $userId = $this->user();
-        $a = $this->vehicle($userId, 'AA-11-AA');
-        $b = $this->vehicle(plate: 'BB-22-BB', type: 'MOTO');
-        $late = $this->deadline($a, 'INSPECAO', '2026-12-03');
-        $soon = $this->deadline($b, 'INSPECAO', '2026-12-01');
-        $this->deadline($a, 'IUC', '2026-12-01');                    // outro tipo
-        $this->deadline($b, 'INSPECAO', '2024-11-20', paid: true);   // já concluído
-
-        $response = $this->getJson('/inspections')->assertOk()->assertJsonCount(2);
-
-        $this->assertSame([$soon->id, $late->id], array_column(array_column($response->json(), 'deadline'), 'id'));
-        $this->assertSame(['deadline', 'vehicle'], array_keys($response->json('1')));
-        $this->assertSame(
-            ['id' => $a->id, 'userId' => $userId, 'type' => 'CARRO', 'brand' => 'Volkswagen', 'model' => 'Golf', 'plate' => 'AA-11-AA', 'km' => 68420],
-            $response->json('1.vehicle'),
-        );
-
-        // dueBefore inclui o próprio dia.
-        $this->getJson('/inspections?dueBefore=2026-12-01')
-            ->assertOk()
-            ->assertJsonCount(1)
-            ->assertJsonPath('0.deadline.id', $soon->id);
-        $this->getJson('/inspections?dueBefore=01-12-2026')
-            ->assertStatus(400)
-            ->assertJsonPath('errors.0.field', 'dueBefore');
     }
 }

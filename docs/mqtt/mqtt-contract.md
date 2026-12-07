@@ -176,10 +176,9 @@ N = ALERT_DAYS_AHEAD (30 por defeito); "hoje" é a data UTC do ms-alerts.
 
 Cada 201 publica app/alert/created (secção 5); cada 409 é ignorado, sem publicar. O 409 é normal: o GET /deadlines
 devolve também os prazos que já têm alerta aberto, e uma peça só tem um alerta aberto, seja qual for o gatilho (R1).
-Não se usa o GET /inspections: o GET /deadlines já traz os prazos de inspeção e o userId vem na resposta do POST.
 
-Uma resposta da SAPI que não seja uma lista com os campos que o POST usa é descartada inteira e fica em log
-(como o GET /parts da secção 4).
+As listas da SAPI usam-se como vêm (seguem docs/api/sapi-vehicles.yaml), sem verificar campo a campo. Se um item
+viesse sem um campo, a tarefa parava com erro nesse ponto e voltava a correr no dia seguinte.
 
 Falhas:
   - Os três blocos são independentes: um GET que falhe não impede os outros.

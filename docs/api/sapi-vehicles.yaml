@@ -3,9 +3,9 @@
 openapi: 3.0.3
 info:
   title: CarMotoCare — SAPI Veículos
-  version: 8.2.0
+  version: 8.3.0
   description: 'System API interna (sem exposição pública). Veículos, km, prazos, peças e intervalos, manutenções,
-    inspeções, custos, alertas, emparelhamento OBD, leituras e último estado. 32 operações.
+    inspeções, custos, alertas, emparelhamento OBD, leituras e último estado. 30 operações.
 
 
     Usada pela EAPI Web e pelos microserviços OBD e Manutenção e Alertas. Itens marcados PRESSUPOSTO não estão fixados
@@ -523,25 +523,6 @@ paths:
                 $ref: '#/components/schemas/Inspection'
         '404':
           $ref: '#/components/responses/NotFound'
-  /inspections:
-    get:
-      tags:
-      - Inspeção
-      summary: Inspeções a vencer de todos os veículos
-      operationId: listPendingInspections
-      description: Os prazos de inspeção pendentes (microserviço), a data limite mais próxima primeiro. Devolve também
-        o veículo.
-      parameters:
-      - $ref: '#/components/parameters/DueBefore'
-      responses:
-        '200':
-          description: Inspeções a vencer
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/PendingInspection'
   /vehicles/{vehicleId}/expenses:
     get:
       tags:
@@ -611,26 +592,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  /alerts/{alertId}:
-    get:
-      tags:
-      - Alertas
-      summary: Ver alerta
-      operationId: getAlert
-      parameters:
-      - $ref: '#/components/parameters/AlertId'
-      - $ref: '#/components/parameters/UserIdOptional'
-      responses:
-        '200':
-          description: Alerta
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Alert'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
   /vehicles/{vehicleId}/obd-device:
     put:
       tags:
@@ -816,13 +777,6 @@ components:
         format: uuid
     PartId:
       name: partId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    AlertId:
-      name: alertId
       in: path
       required: true
       schema:
@@ -1969,39 +1923,3 @@ components:
         desse tipo não for desse veículo. 409 se já houver um alerta aberto para a peça ou o prazo, se o prazo já não
         estiver pendente, ou se a peça não tiver o limite do gatilho. Depois da criação o microserviço publica
         `app/alert/created`.
-    PendingInspection:
-      type: object
-      properties:
-        deadline:
-          $ref: '#/components/schemas/Deadline'
-        vehicle:
-          type: object
-          properties:
-            id:
-              type: string
-              format: uuid
-            userId:
-              type: string
-              format: uuid
-            type:
-              $ref: '#/components/schemas/VehicleType'
-            brand:
-              type: string
-            model:
-              type: string
-            plate:
-              type: string
-            km:
-              type: integer
-              minimum: 0
-              example: 68420
-              description: Quilómetros.
-          required:
-          - id
-          - userId
-          - type
-          - plate
-          - km
-      required:
-      - deadline
-      - vehicle
