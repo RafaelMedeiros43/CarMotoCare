@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Events\AlertCreated;
-use App\Http\Resources\AlertResource;
+use App\Http\Resources\Alerts\AlertResource;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
