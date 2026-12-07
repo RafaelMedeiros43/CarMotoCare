@@ -372,6 +372,8 @@ services:
     environment:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
       TELEMETRY_OPTIN: "false"
+      # Permite mostrar o Kibana dentro da página de administração do site (iframe)
+      SERVER_SECURITYRESPONSEHEADERS_DISABLEEMBEDDEDCONTENTRESTRICTION: "true"
     ports:
       - "127.0.0.1:${KIBANA_PORT:-5601}:5601"
     healthcheck:

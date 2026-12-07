@@ -19,7 +19,7 @@ export function configureClient({ tokenGetter, unauthorizedHandler }) {
   onUnauthorized = unauthorizedHandler
 }
 
-export async function request(path, { method = 'GET', body, auth = true } = {}) {
+async function send(path, { method = 'GET', body, auth = true } = {}) {
   const headers = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const token = getToken()
@@ -36,12 +36,23 @@ export async function request(path, { method = 'GET', body, auth = true } = {}) 
     throw new ApiError({ title: 'Sem ligação', detail: 'Não foi possível contactar o servidor' }, 0)
   }
 
-  if (res.status === 204) return null
+  if (res.status === 204) return { data: null, res }
   const data = await res.json().catch(() => null)
 
   if (!res.ok) {
     if (res.status === 401 && auth) onUnauthorized()
     throw new ApiError(data, res.status)
   }
-  return data
+  return { data, res }
+}
+
+export async function request(path, options) {
+  return (await send(path, options)).data
+}
+
+// Listas paginadas: devolve também o total (cabeçalho X-Total-Count)
+export async function requestWithTotal(path, options) {
+  const { data, res } = await send(path, options)
+  const total = Number(res.headers.get('X-Total-Count'))
+  return { items: data ?? [], total: Number.isFinite(total) && res.headers.has('X-Total-Count') ? total : (data ?? []).length }
 }

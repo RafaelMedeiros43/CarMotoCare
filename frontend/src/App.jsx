@@ -28,6 +28,8 @@ import RegisterInspection from './pages/inspection/RegisterInspection.jsx'
 import Help from './pages/help/Help.jsx'
 import Reminders from './pages/reminders/Reminders.jsx'
 import Account from './pages/account/Account.jsx'
+import Admin from './pages/admin/Admin.jsx'
+import AdminOnly from './pages/admin/AdminOnly.jsx'
 import { useAuth } from './context/AuthContext.jsx'
 
 // Rota privada: sem sessão, volta ao login
@@ -102,6 +104,7 @@ export default function App() {
           <Route path="/inspecao/registar" element={<RegisterInspection />} />
           <Route path="/inspecao/:vehicleId/:inspectionId" element={<InspectionDetail />} />
           <Route path="/ajuda" element={<Help />} />
+          <Route path="/admin" element={<AdminOnly><Admin /></AdminOnly>} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
