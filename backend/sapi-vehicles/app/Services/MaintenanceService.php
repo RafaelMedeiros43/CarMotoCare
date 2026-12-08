@@ -46,7 +46,7 @@ class MaintenanceService
      *
      * A part is only updated when the maintenance is not older than its last service, so entering an old
      * maintenance does not move a part back in time (the maintenance is recorded either way).
-     * The km of the vehicle is never changed (R8).
+     * The km of the vehicle is never changed (R8), so the km of the maintenance cannot be above it.
      *
      * @param  array<string, mixed>  $data  validated body (camelCase)
      * @return array{0: Maintenance, 1: array<int, string>} the maintenance and the ids of the closed alerts
@@ -56,6 +56,14 @@ class MaintenanceService
         $vehicle = Vehicle::findFor($userId, $vehicleId);
         $inputs = $data['parts'] ?? [];
         $parts = $this->partsOf($vehicle, $inputs);
+
+        // A lower km is a forgotten maintenance; a higher one cannot have happened yet
+        if (isset($data['km']) && $data['km'] > $vehicle->km) {
+            throw new ProblemException(400, 'Pedido inválido', 'Há campos inválidos.', [[
+                'field' => 'km',
+                'message' => "A quilometragem não pode ser superior à atual do veículo ({$vehicle->km} km).",
+            ]]);
+        }
 
         return DB::transaction(function () use ($vehicle, $data, $inputs, $parts) {
             $km = $data['km'] ?? $vehicle->km;

@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: CarMotoCare — EAPI Web
-  version: 7.4.0
+  version: 7.4.1
   description: 'Experience API usada pela Web App (React, PWA). Autenticação por JWT (Bearer). Fala diretamente
     com as SAPIs. 29 operações de negócio, mais a autorização do canal WebSocket (POST /broadcasting/auth).
 
@@ -1578,7 +1578,7 @@ components:
           type: integer
           minimum: 0
           example: 68420
-          description: Quilometragem na intervenção. Se omitida, usa a km atual do veículo (PRESSUPOSTO a confirmar).
+          description: Quilometragem na intervenção. Se omitida, usa a km atual do veículo. Pode ser inferior (manutenção esquecida), nunca superior à km atual do veículo (400).
         cost:
           type: number
           format: double
