@@ -18,7 +18,8 @@ import '../../styles/maintenance.css'
 
 const NOTES_MAX = 1000
 const todayField = () => { const [y, m, d] = todayIso().split('-'); return `${d} / ${m} / ${y}` }
-const newRow = () => ({ key: crypto.randomUUID(), partId: '', cost: '' })
+let nextRowKey = 0
+const newRow = () => ({ key: `row-${nextRowKey++}`, partId: '', cost: '' })
 
 // Campos de erro da API -> campos do formulário ('parts.1.partId' -> chave da linha)
 const FIELDS = new Set(['type', 'date', 'km', 'cost', 'notes'])
