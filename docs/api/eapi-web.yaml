@@ -85,6 +85,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       security: []
   /auth/tokens:
     post:
@@ -110,6 +112,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       security: []
   /users/me:
     get:
@@ -1039,6 +1043,12 @@ components:
             $ref: '#/components/schemas/Problem'
     Conflict:
       description: Conflito com o estado atual do recurso.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: Demasiadas tentativas do mesmo IP (limite do Nginx no login e no registo, 10 por minuto).
       content:
         application/problem+json:
           schema:
