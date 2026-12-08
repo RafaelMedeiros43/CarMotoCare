@@ -3,7 +3,7 @@
 openapi: 3.0.3
 info:
   title: CarMotoCare — SAPI Veículos
-  version: 8.4.0
+  version: 8.4.1
   description: 'System API interna (sem exposição pública). Veículos, km, prazos, peças e intervalos, manutenções,
     inspeções, custos, alertas, emparelhamento OBD, leituras e último estado. 30 operações.
 
@@ -1412,7 +1412,7 @@ components:
           type: integer
           minimum: 0
           example: 68420
-          description: Quilometragem na intervenção. Se omitida, usa a km atual do veículo (PRESSUPOSTO a confirmar).
+          description: Quilometragem na intervenção. Se omitida, usa a km atual do veículo. Pode ser inferior (manutenção esquecida), nunca superior à km atual do veículo (400).
         cost:
           type: number
           format: double

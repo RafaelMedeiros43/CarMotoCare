@@ -128,9 +128,30 @@ class MaintenancesTest extends TestCase
     {
         $vehicle = $this->vehicle(km: 68420);
 
-        $this->postJson("/vehicles/{$vehicle->id}/maintenances", $this->payload(['km' => 90000]))->assertCreated();
+        $this->postJson("/vehicles/{$vehicle->id}/maintenances", $this->payload(['km' => 60000]))->assertCreated();
 
         $this->assertSame(68420, $vehicle->fresh()->km);
+    }
+
+    public function test_the_current_km_of_the_vehicle_is_accepted(): void
+    {
+        $vehicle = $this->vehicle(km: 68420);
+
+        $this->postJson("/vehicles/{$vehicle->id}/maintenances", $this->payload(['km' => 68420]))
+            ->assertCreated()
+            ->assertJsonPath('km', 68420);
+    }
+
+    public function test_a_km_above_the_current_km_of_the_vehicle_is_a_400_and_nothing_is_saved(): void
+    {
+        $vehicle = $this->vehicle(km: 68420);
+
+        $this->postJson("/vehicles/{$vehicle->id}/maintenances", $this->payload(['km' => 68421]))
+            ->assertStatus(400)
+            ->assertJsonPath('errors.0.field', 'km')
+            ->assertJsonPath('errors.0.message', 'A quilometragem não pode ser superior à atual do veículo (68420 km).');
+
+        $this->assertDatabaseCount('maintenances', 0);
     }
 
     public function test_today_is_an_accepted_date(): void

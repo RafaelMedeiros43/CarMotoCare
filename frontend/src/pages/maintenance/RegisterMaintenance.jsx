@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import Field from '../../components/ui/Field.jsx'
 import Icon from '../../components/ui/Icons.jsx'
@@ -6,7 +6,7 @@ import SelectField from '../../components/ui/SelectField.jsx'
 import useApi from '../../hooks/useApi.js'
 import useRemote from '../../hooks/useRemote.js'
 import { dateToIso, maskDate, maskKm } from '../../lib/vehicleForm.js'
-import { formatEuro } from '../../lib/format.js'
+import { formatEuro, formatKm } from '../../lib/format.js'
 import { MAINTENANCE_TYPES, parseEuro, todayIso } from '../../lib/maintenance.js'
 import { vehicleLabel } from '../../lib/obd.js'
 import '../../styles/maintenance.css'
@@ -37,6 +37,12 @@ export default function RegisterMaintenance() {
 
   const vehicleId = selected?.id ?? null
   const { data: parts, error: partsError } = useRemote(() => api.listParts(vehicleId), vehicleId)
+  const currentKm = selected?.km ?? null
+
+  // Começa com os km atuais do veículo; pode baixar-se para registar uma manutenção esquecida
+  useEffect(() => {
+    if (currentKm != null) setForm((f) => ({ ...f, km: String(currentKm) }))
+  }, [vehicleId, currentKm])
 
   if (garageLoading) return <p className="muted">A carregar…</p>
   if (!selected) {
@@ -72,6 +78,7 @@ export default function RegisterMaintenance() {
     else if (!date) found.date = 'Use o formato DD / MM / AAAA com uma data real'
     else if (date > todayIso()) found.date = 'A data não pode ser no futuro'
     if (form.km === '') found.km = 'Introduza a quilometragem (por exemplo, 24 180 km)'
+    else if (Number(form.km) > currentKm) found.km = `A quilometragem não pode ser superior à atual do veículo (${formatKm(currentKm)})`
     const cost = form.cost.trim() === '' ? 0 : parseEuro(form.cost)
     if (cost === null) found.cost = 'Indique um valor em euros (por exemplo, 146,50)'
 
