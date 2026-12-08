@@ -447,4 +447,46 @@ class DeadlinesTest extends TestCase
     {
         $this->getJson('/deadlines')->assertOk()->assertExactJson([]);
     }
+
+    // ---------- PUT /vehicles/{vehicleId}/deadlines/{deadlineId}/due-date ----------
+
+    private function dueDatePath(Deadline $deadline, ?Vehicle $vehicle = null): string
+    {
+        return '/vehicles/'.($vehicle->id ?? $deadline->vehicle_id)."/deadlines/{$deadline->id}/due-date";
+    }
+
+    public function test_changing_the_due_date_closes_the_alert_of_the_old_date(): void
+    {
+        $userId = $this->user();
+        $deadline = $this->deadline($this->vehicle($userId), 'IUC', '2026-12-20');
+        $alert = $this->alert($deadline);
+
+        // Same date: nothing changes, the alert stays open.
+        $this->putJson($this->dueDatePath($deadline), ['dueDate' => '2026-12-20'], $this->headers($userId))->assertOk();
+        $this->assertSame('ABERTO', $alert->fresh()->status);
+
+        $this->putJson($this->dueDatePath($deadline), ['dueDate' => '2027-03-15'], $this->headers($userId))
+            ->assertOk()
+            ->assertJson(['id' => $deadline->id, 'status' => 'PENDENTE', 'dueDate' => '2027-03-15', 'paidAt' => null]);
+
+        $this->assertSame('FECHADO', $alert->fresh()->status);
+    }
+
+    public function test_the_due_date_of_a_paid_or_foreign_deadline_cannot_be_changed(): void
+    {
+        $userId = $this->user();
+        $vehicle = $this->vehicle($userId);
+        $paid = $this->deadline($vehicle, 'IUC', '2026-01-31', paid: true);
+        $pending = $this->deadline($vehicle, 'SEGURO', '2027-01-31');
+        $body = ['dueDate' => '2027-03-15'];
+
+        $this->putJson($this->dueDatePath($paid), $body, $this->headers($userId))->assertStatus(409);
+        $this->putJson($this->dueDatePath($pending), $body, $this->headers($this->user()))->assertNotFound();
+        $this->putJson($this->dueDatePath($pending, $this->vehicle($userId, 'ZZ-99-ZZ')), $body, $this->headers($userId))->assertNotFound();
+        $this->putJson($this->dueDatePath($pending), ['dueDate' => '15/03/2027'], $this->headers($userId))
+            ->assertStatus(400)
+            ->assertJsonPath('errors.0.field', 'dueDate');
+
+        $this->assertSame('2027-01-31', $pending->fresh()->due_date->toDateString());
+    }
 }

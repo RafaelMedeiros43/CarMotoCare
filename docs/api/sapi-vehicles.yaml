@@ -3,7 +3,7 @@
 openapi: 3.0.3
 info:
   title: CarMotoCare — SAPI Veículos
-  version: 8.3.0
+  version: 8.4.0
   description: 'System API interna (sem exposição pública). Veículos, km, prazos, peças e intervalos, manutenções,
     inspeções, custos, alertas, emparelhamento OBD, leituras e último estado. 30 operações.
 
@@ -218,6 +218,37 @@ paths:
       responses:
         '201':
           description: Prazo criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deadline'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /vehicles/{vehicleId}/deadlines/{deadlineId}/due-date:
+    put:
+      tags:
+      - Prazos
+      summary: Corrigir a data de um prazo pendente
+      operationId: changeDeadlineDueDate
+      description: Não regista nenhum pagamento. Se a data mudar, o alerta aberto do prazo é fechado.
+        409 se o prazo já estiver concluído.
+      parameters:
+      - $ref: '#/components/parameters/VehicleId'
+      - $ref: '#/components/parameters/DeadlineId'
+      - $ref: '#/components/parameters/UserIdOptional'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeadlineDueDate'
+      responses:
+        '200':
+          description: Prazo com a nova data
           content:
             application/json:
               schema:
@@ -1203,6 +1234,14 @@ components:
       required:
       - type
       - dueDate
+    DeadlineDueDate:
+      type: object
+      required:
+      - dueDate
+      properties:
+        dueDate:
+          type: string
+          format: date
     DeadlinePay:
       type: object
       properties:

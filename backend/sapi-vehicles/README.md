@@ -2,7 +2,7 @@
 
 System API interna: veículos, quilometragem, peças e intervalos, prazos legais, manutenções, inspeções, custos, alertas, emparelhamento OBD e leituras. Usada pela EAPI Web e pelos dois microserviços.
 
-**Contrato:** [`docs/api/sapi-vehicles.yaml`](../../docs/api/sapi-vehicles.yaml) (30 endpoints)
+**Contrato:** [`docs/api/sapi-vehicles.yaml`](../../docs/api/sapi-vehicles.yaml) (31 endpoints)
 
 **No relatório:** SAPI Veículos
 

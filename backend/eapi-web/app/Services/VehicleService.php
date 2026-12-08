@@ -102,6 +102,12 @@ class VehicleService
         return $this->vehicles->createDeadline($userId, $vehicleId, Arr::only($data, ['type', 'dueDate']));
     }
 
+    /** @return array<string, mixed> the deadline with its new date */
+    public function changeDueDate(string $userId, string $vehicleId, string $deadlineId, string $dueDate): array
+    {
+        return $this->vehicles->changeDueDate($userId, $vehicleId, $deadlineId, $dueDate);
+    }
+
     /**
      * All the expenses of the vehicle (maintenances, inspections, IUC and insurance), no filters.
      *

@@ -27,6 +27,7 @@ Route::whereUuid(['vehicleId', 'maintenanceId', 'partId', 'deadlineId', 'inspect
     Route::get('/vehicles/{vehicleId}/deadlines', [DeadlineController::class, 'index']);
     Route::post('/vehicles/{vehicleId}/deadlines', [DeadlineController::class, 'store']);
     Route::patch('/vehicles/{vehicleId}/deadlines/{deadlineId}', [DeadlineController::class, 'pay']);
+    Route::put('/vehicles/{vehicleId}/deadlines/{deadlineId}/due-date', [DeadlineController::class, 'changeDueDate']);
 
     Route::get('/vehicles/{vehicleId}/maintenances', [MaintenanceController::class, 'index']);
     Route::post('/vehicles/{vehicleId}/maintenances', [MaintenanceController::class, 'store']);

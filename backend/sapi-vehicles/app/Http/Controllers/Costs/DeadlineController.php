@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Costs;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Costs\ChangeDueDateRequest;
 use App\Http\Requests\Costs\CreateDeadlineRequest;
 use App\Http\Requests\Costs\ListPendingDeadlinesRequest;
 use App\Http\Requests\Costs\PayDeadlineRequest;
@@ -41,6 +42,14 @@ class DeadlineController extends Controller
             'nextDeadline' => (new DeadlineResource($next))->resolve($request),
             'closedAlertIds' => $closedAlertIds,
         ]);
+    }
+
+    /** PUT /vehicles/{vehicleId}/deadlines/{deadlineId}/due-date */
+    public function changeDueDate(ChangeDueDateRequest $request, string $vehicleId, string $deadlineId): DeadlineResource
+    {
+        return new DeadlineResource(
+            $this->deadlines->changeDueDate($request->userId(), $vehicleId, $deadlineId, $request->validated('dueDate'))
+        );
     }
 
     /** GET /deadlines */

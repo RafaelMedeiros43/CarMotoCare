@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: CarMotoCare — EAPI Web
-  version: 7.3.0
+  version: 7.4.0
   description: 'Experience API usada pela Web App (React, PWA). Autenticação por JWT (Bearer). Fala diretamente
     com as SAPIs. 29 operações de negócio, mais a autorização do canal WebSocket (POST /broadcasting/auth).
 
@@ -312,6 +312,43 @@ paths:
       responses:
         '201':
           description: Prazo criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deadline'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /vehicles/{vehicleId}/deadlines/{deadlineId}/due-date:
+    put:
+      tags:
+      - Prazos
+      summary: Corrigir a data de um prazo pendente
+      operationId: changeDeadlineDueDate
+      description: Não regista nenhum pagamento. Se a data mudar, o alerta aberto do prazo é fechado.
+        409 se o prazo já estiver concluído.
+      parameters:
+      - $ref: '#/components/parameters/VehicleId'
+      - name: deadlineId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeadlineDueDate'
+      responses:
+        '200':
+          description: Prazo com a nova data
           content:
             application/json:
               schema:
@@ -1364,6 +1401,14 @@ components:
       - type
       - status
       - dueDate
+    DeadlineDueDate:
+      type: object
+      required:
+      - dueDate
+      properties:
+        dueDate:
+          type: string
+          format: date
     DeadlineCreate:
       type: object
       properties:

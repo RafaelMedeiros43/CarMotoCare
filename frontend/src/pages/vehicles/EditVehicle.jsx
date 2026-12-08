@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import Field from '../../components/ui/Field.jsx'
 import VehicleTypePicker from './components/VehicleTypePicker.jsx'
+import DeadlineDates from './components/DeadlineDates.jsx'
 import useApi from '../../hooks/useApi.js'
 import { formatPlateDots } from '../../lib/format.js'
 import { buildVehicleUpdate, isoToMonthYear, maskMonthYear, maskPlate } from '../../lib/vehicleForm.js'
@@ -127,6 +128,10 @@ function EditForm({ vehicle }) {
             é atualizada automaticamente pelo dispositivo OBD
           </p>
         </aside>
+      </div>
+
+      <div className="acct__grid">
+        <DeadlineDates vehicle={vehicle} />
       </div>
     </div>
   )
