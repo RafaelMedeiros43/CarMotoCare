@@ -52,6 +52,10 @@ export const listDeadlines = (vehicleId) => request(`/vehicles/${vehicleId}/dead
 // POST /vehicles/{id}/deadlines => 201 com o prazo pendente criado. Corpo: { type: 'IUC'|'SEGURO'|'INSPECAO', dueDate: 'AAAA-MM-DD' }
 export const createDeadline = (vehicleId, data) => request(`/vehicles/${vehicleId}/deadlines`, { method: 'POST', body: data })
 
+// PUT /vehicles/{id}/deadlines/{deadlineId}/due-date => prazo com a nova data (só os PENDENTE)
+export const changeDueDate = (vehicleId, deadlineId, dueDate) =>
+  request(`/vehicles/${vehicleId}/deadlines/${deadlineId}/due-date`, { method: 'PUT', body: { dueDate } })
+
 // ---------- Dispositivo OBD ----------
 
 // GET /vehicles/{id}/obd-device => ObdDevice { deviceId, name, vehicleId, pairedAt, lastReadingAt }. 404 = sem dispositivo

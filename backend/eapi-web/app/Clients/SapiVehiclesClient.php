@@ -109,6 +109,16 @@ class SapiVehiclesClient extends SapiClient
     }
 
     /**
+     * PUT /vehicles/{vehicleId}/deadlines/{deadlineId}/due-date (409 if the deadline is already paid)
+     *
+     * @return array<string, mixed>
+     */
+    public function changeDueDate(string $userId, string $vehicleId, string $deadlineId, string $dueDate): array
+    {
+        return $this->send($userId, fn (PendingRequest $http) => $http->put($this->vehiclePath($vehicleId).'/deadlines/'.$deadlineId.'/due-date', ['dueDate' => $dueDate]))->json() ?? [];
+    }
+
+    /**
      * GET /vehicles/{vehicleId}/maintenances
      *
      * @return array<int, array<string, mixed>>

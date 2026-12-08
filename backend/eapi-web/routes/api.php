@@ -37,13 +37,14 @@ Route::middleware('auth.jwt')->group(function () {
     Route::get('/workshops', [WorkshopController::class, 'index']);
 
     // whereUuid: an id that is not a UUID is a 404 and never reaches the sapi-vehicles.
-    Route::whereUuid(['vehicleId', 'maintenanceId', 'partId', 'inspectionId'])->group(function () {
+    Route::whereUuid(['vehicleId', 'maintenanceId', 'partId', 'inspectionId', 'deadlineId'])->group(function () {
         Route::get('/vehicles/{vehicleId}', [VehicleController::class, 'show']);
         Route::patch('/vehicles/{vehicleId}', [VehicleController::class, 'update']);
         Route::delete('/vehicles/{vehicleId}', [VehicleController::class, 'destroy']);
 
         Route::get('/vehicles/{vehicleId}/deadlines', [DeadlineController::class, 'index']);
         Route::post('/vehicles/{vehicleId}/deadlines', [DeadlineController::class, 'store']);
+        Route::put('/vehicles/{vehicleId}/deadlines/{deadlineId}/due-date', [DeadlineController::class, 'changeDueDate']);
 
         Route::get('/vehicles/{vehicleId}/maintenances', [MaintenanceController::class, 'index']);
         Route::post('/vehicles/{vehicleId}/maintenances', [MaintenanceController::class, 'store']);

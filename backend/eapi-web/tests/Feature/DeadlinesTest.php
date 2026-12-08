@@ -161,4 +161,23 @@ class DeadlinesTest extends TestCase
             ->assertStatus(502)
             ->assertJsonMissing(['detail' => 'SQLSTATE secret']);
     }
+
+    public function test_changing_the_due_date_goes_to_the_sapi_with_the_user_of_the_token(): void
+    {
+        $path = $this->path().'/'.self::DEADLINE['id'].'/due-date';
+        Http::fake([self::URL.$path => Http::response(['dueDate' => '2027-03-15'] + self::DEADLINE, 200)]);
+
+        $this->putJson($path, ['dueDate' => '2027-03-15'])->assertUnauthorized();
+        $this->putJson($path, ['dueDate' => '15/03/2027'], $this->bearer())->assertStatus(400);
+        Http::assertNothingSent();
+
+        $this->putJson($path, ['dueDate' => '2027-03-15'], $this->bearer())
+            ->assertOk()
+            ->assertJsonPath('dueDate', '2027-03-15');
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && $request->url() === self::URL.$path
+            && $request->header('X-User-Id') === [self::USER_ID]
+            && $request->data() === ['dueDate' => '2027-03-15']);
+    }
 }

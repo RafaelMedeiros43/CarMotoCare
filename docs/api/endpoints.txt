@@ -1,9 +1,8 @@
                           CarMotoCare - Endpoints por API
-                (v7, com as alterações da SAPI Veículos v8 de 22 nov. 2026)
-66 endpoints: EAPI Web 29 · SAPI Veículos 30 · SAPI Utilizadores 5 · SAPI Oficinas 2
+68 endpoints: EAPI Web 30 · SAPI Veículos 31 · SAPI Utilizadores 5 · SAPI Oficinas 2
 
 
-EAPI Web (29)
+EAPI Web (30)
  Método    Caminho                                            Funcionalidade
  GET       /health                                            Estado da API
  POST      /users                                             Registar conta
@@ -22,6 +21,7 @@ EAPI Web (29)
  PATCH     /vehicles/{vehicleId}                              Editar dados descritivos do veículo (sem km nem prazos)
  DELETE    /vehicles/{vehicleId}                              Remover veículo (apaga também os dados associados)
  GET       /vehicles/{vehicleId}/deadlines                    Listar prazos legais (IUC, seguro e inspeção)
+ PUT       /vehicles/{vehicleId}/deadlines/{deadlineId}/due-date   Corrigir a data de um prazo pendente
  POST      /vehicles/{vehicleId}/deadlines                    Criar o prazo pendente de um tipo (IUC, seguro ou inspeção), a
                                                               partir do formulário «Adicionar veículo»
  PUT       /vehicles/{vehicleId}/obd-device                   Emparelhar (ou substituir) o dispositivo OBD do veículo
@@ -58,7 +58,7 @@ GET      /alerts                                            Listar alertas de to
 GET      /workshops                                         Pesquisar oficinas próximas (OpenStreetMap/Overpass)
 
 
-SAPI Veículos (30)
+SAPI Veículos (31)
 Método   Caminho                                            Funcionalidade
 GET      /health                                            Estado da API
 GET      /vehicles                                          Listar os veículos do utilizador, com nextService e openAlerts
@@ -71,6 +71,7 @@ PUT      /vehicles/{vehicleId}/mileage                      Atualizar a quilomet
                                                             há inserção manual); responde com nextAlertKm
 GET      /vehicles/{vehicleId}/deadlines                    Listar prazos legais do veículo (IUC, seguro e inspeção)
 POST     /vehicles/{vehicleId}/deadlines                    Criar o prazo pendente de um tipo (IUC, seguro ou inspeção)
+PUT      /vehicles/{vehicleId}/deadlines/{deadlineId}/due-date   Corrigir a data de um prazo pendente
 PATCH    /vehicles/{vehicleId}/deadlines/{deadlineId}       Pagar um prazo (amount, paidAt, description e validUntil), criar o
                                                             seguinte (com data validUntil) e fechar o alerta
 GET      /deadlines                                         Prazos pendentes de todos os veículos (microserviço)
