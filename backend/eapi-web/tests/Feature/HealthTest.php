@@ -13,6 +13,13 @@ class HealthTest extends TestCase
             ->assertExactJson(['status' => 'UP']);
     }
 
+    public function test_every_response_says_which_instance_served_it(): void
+    {
+        $this->getJson('/health')->assertHeader('X-Instance', gethostname());
+        // Errors too: the header comes from a global middleware.
+        $this->getJson('/nope')->assertNotFound()->assertHeader('X-Instance', gethostname());
+    }
+
     public function test_legacy_up_route_is_not_exposed(): void
     {
         $this->getJson('/up')->assertNotFound();

@@ -36,6 +36,24 @@ x-reverb-env: &reverb-env
   REVERB_PORT: 8086
   REVERB_SCHEME: http
 
+# EAPI Web: definição comum às duas cópias (eapi-web e eapi-web-2).
+x-eapi-web: &eapi-web
+  <<: *laravel
+  volumes:
+    - ./backend/eapi-web:/app
+    - eapi_web_vendor:/app/vendor   # dependências dentro do Docker
+  environment:
+    <<: *reverb-env
+    PORT: 8080
+    JWT_SECRET: ${JWT_SECRET}
+    JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-3600}
+  healthcheck:
+    test: ["CMD", "php", "-r", "exit(@file_get_contents('http://localhost:8080/health') ? 0 : 1);"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+    start_period: 120s   # primeiro arranque: composer install dentro do contentor
+
 services:
 
   # ---------- Infraestrutura ----------
@@ -133,29 +151,28 @@ services:
     restart: unless-stopped
     depends_on:
       - eapi-web
+      - eapi-web-2
       - reverb   # o Nginx não arranca se o nome de um upstream não existir
     ports:
       - "${HTTP_PORT:-80}:80"
 
   # ---------- Experience API ----------
+  # Duas cópias iguais atrás do Nginx. Mesma pasta, por isso o mesmo
+  # .env e o mesmo JWT_SECRET: um token criado por uma cópia é aceite pela outra.
   eapi-web:
-    <<: *laravel
-    volumes:
-      - ./backend/eapi-web:/app
-      - eapi_web_vendor:/app/vendor   # dependências dentro do Docker
-    environment:
-      <<: *reverb-env
-      PORT: 8080
-      JWT_SECRET: ${JWT_SECRET}
-      JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-3600}
+    <<: *eapi-web
+    hostname: eapi-web   # aparece no cabeçalho X-Instance das respostas
     ports:
-      - "127.0.0.1:8080:8080"
-    healthcheck:
-      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://localhost:8080/health') ? 0 : 1);"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-      start_period: 120s   # primeiro arranque: composer install dentro do contentor
+      - "127.0.0.1:8080:8080"   # só a 1.ª, para testes diretos
+
+  # Sem porta publicada: só o Nginx lhe chega. Espera pela 1.ª porque partilham o vendor (num volume novo,
+  # as duas a correr o composer install ao mesmo tempo estragavam-no).
+  eapi-web-2:
+    <<: *eapi-web
+    hostname: eapi-web-2
+    depends_on:
+      eapi-web:
+        condition: service_healthy
 
   # Servidor WebSocket (Laravel Reverb): guarda as ligações dos browsers. Só na rede interna; o browser chega
   # cá pelo Nginx (/app). Partilha o código e o vendor com a eapi-web, por isso espera que ela esteja saudável.
