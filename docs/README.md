@@ -10,7 +10,7 @@ Se algo no código tiver de mudar o desenho, atualiza também o ficheiro corresp
 | `api/sapi-users.yaml` | Contrato da SAPI Utilizadores |
 | `api/sapi-workshops.yaml` | Contrato da SAPI Oficinas |
 | `api/endpoints.txt` | Lista dos 68 endpoints por API |
-| `architecture/architecture.md` | Diagrama de arquitetura (v17) |
+| `architecture/architecture.md` | Diagrama de arquitetura (v18) |
 | `architecture/sequence-alerts.md` | SSD3: criação, consulta e conclusão de alertas |
 | `architecture/app-flow.md` | Funcionamento da app, passo a passo |
 | `data/data-model.md` | Modelo de dados: decisões, DDL PostgreSQL e plano de peças por defeito |

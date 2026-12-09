@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ProblemRenderer;
+use App\Http\Middleware\AddInstanceHeader;
 use App\Http\Middleware\AuthenticateJwt;
 use App\Http\Middleware\EnsureAdmin;
 use Illuminate\Foundation\Application;
@@ -16,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
     // POST /broadcasting/auth (authorizes the private WebSocket channels). It needs a valid JWT, not a session.
     ->withBroadcasting(__DIR__.'/../routes/channels.php', ['middleware' => ['auth.jwt']])
     ->withMiddleware(function (Middleware $middleware): void {
+        // Global: every response says which copy of the EAPI served it (load balancing).
+        $middleware->append(AddInstanceHeader::class);
+
         $middleware->alias([
             'auth.jwt' => AuthenticateJwt::class,
             'admin' => EnsureAdmin::class,

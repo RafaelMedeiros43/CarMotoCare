@@ -99,6 +99,10 @@ Cada serviço também responde em `/health` só no próprio computador:
 
 A base de dados está em `localhost:5432`.
 
+A EAPI Web tem duas cópias atrás do Nginx (load balancing, ver [`infra/README.md`](../infra/README.md)).
+Só a `eapi-web` tem a porta 8080; a `eapi-web-2` não publica porta e só o Nginx lhe chega. Para ver os
+pedidos a repartir-se: `docker compose logs -f eapi-web eapi-web-2` e navegar no site.
+
 ## Dia a dia
 
 | Quero... | Comando |
@@ -116,7 +120,7 @@ As alterações ao código PHP têm efeito imediato. Nos outros casos:
 | Frontend (`frontend/`) | `docker compose up -d --build nginx` |
 | `backend/Dockerfile` ou `docker-entrypoint.sh` | `docker compose up -d --build` |
 | `.env` da raiz | `docker compose up -d` |
-| `.env` de um serviço | `docker compose restart <serviço>` |
+| `.env` de um serviço | `docker compose restart <serviço>` (na EAPI Web: `docker compose restart eapi-web eapi-web-2`) |
 | `composer.json` ou `composer.lock` | `docker compose exec <serviço> composer install` |
 | Migrações novas | `docker compose restart sapi-users sapi-vehicles` |
 
@@ -335,7 +339,7 @@ mostrar a alguém ou abrir no telemóvel.
 | O PostgreSQL não arranca | Não existe `.env` na raiz ou a palavra-passe está vazia | Fazer os passos 2 a 4 do primeiro arranque |
 | `port is already allocated` | Outra aplicação usa a porta | Para o site, mudar `HTTP_PORT`; para as outras, fechar essa aplicação |
 | `sapi-users is unhealthy` no primeiro arranque | A instalação das dependências demorou mais do que o tempo de espera | Esperar um pouco e repetir `docker compose up -d` |
-| O site abre mas o `/api` dá 502 | A EAPI ainda está a arrancar, ou o Nginx ficou com o endereço antigo dela | Ver `docker compose logs eapi-web`; depois `docker compose restart nginx` |
+| O site abre mas o `/api` dá 502 | As duas cópias da EAPI estão em baixo ou ainda a arrancar (com uma só em baixo, o Nginx usa a outra) | Ver `docker compose ps eapi-web eapi-web-2` e `docker compose logs eapi-web eapi-web-2`. O Nginx volta a encontrá-las sozinho até 10 s depois de arrancarem |
 | `Class ... not found` depois de um `pull` | Dependências novas por instalar | `docker compose exec <serviço> composer install` |
 | Mudei a palavra-passe da base e deixou de ligar | O volume foi criado com a antiga | Repor a antiga, ou `docker compose down -v` (apaga os dados) |
 | Os testes dizem que a base de testes não existe | Volume antigo | Criar as bases (ver [Testes](#testes)) |

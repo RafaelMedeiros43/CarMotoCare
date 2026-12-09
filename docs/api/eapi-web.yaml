@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: CarMotoCare — EAPI Web
-  version: 7.4.1
+  version: 7.5.0
   description: 'Experience API usada pela Web App (React, PWA). Autenticação por JWT (Bearer). Fala diretamente
     com as SAPIs. 29 operações de negócio, mais a autorização do canal WebSocket (POST /broadcasting/auth).
 
@@ -56,6 +56,14 @@ paths:
       responses:
         '200':
           description: API disponível
+          headers:
+            X-Instance:
+              description: >-
+                Cópia da EAPI Web que atendeu o pedido (load balancing). Vem em todas as respostas da EAPI Web,
+                não só nesta.
+              schema:
+                type: string
+                example: eapi-web-2
           content:
             application/json:
               schema:
